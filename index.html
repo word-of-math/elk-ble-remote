@@ -4,24 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1c1e29">
+<meta name="description" content="Web Bluetooth remote for LED lights that use the ELK protocol (ELK-BLEDOM and MELK controllers).">
 <title>ELK BLE remote</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231c1e29'/%3E%3Cpath d='M9 24V13a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v11' fill='none' stroke='%23ffa04d' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231c1e29'/%3E%3Crect x='4' y='12' width='7' height='8' rx='2' fill='%23ff6a3d'/%3E%3Crect x='12.500' y='12' width='7' height='8' rx='2' fill='%2354e08a'/%3E%3Crect x='21' y='12' width='7' height='8' rx='2' fill='%235a7bff'/%3E%3C/svg%3E">
 <style>
   /* The page itself stays unlit. Any color you see comes from the lights. */
   :root {
     color-scheme: dark;
     --wall: #1c1e29;
-    --duvet: #2a2d3c;
-    --pillow: #565a72;
-    --wood: #242734;
-    --seam: #171923;
+    --tape: #0f1118;
+    --unlit: #3b3f52;
     --text: #f0eef7;
     --soft: #c6c8d8;
     --line: rgb(240 238 247 / .2);
     --fill: rgb(240 238 247 / .09);
     --fill-strong: rgb(240 238 247 / .2);
-    --unlit: #4b4f66;
     --target: #ffa04d;
+    --led: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='10'%3E%3Crect x='2' width='11' height='10' rx='2.500'/%3E%3C/svg%3E");
+    --core: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='10'%3E%3Crect x='5' y='2.500' width='5' height='5' rx='2.500'/%3E%3C/svg%3E");
   }
 
   * { box-sizing: border-box; }
@@ -29,7 +29,9 @@
 
   body {
     margin: 0;
-    background: var(--wall);
+    min-height: 100vh;
+    min-height: 100dvh;
+    background: var(--wall-now, var(--wall));
     color: var(--text);
     font: 400 16px/1.45 ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     -webkit-tap-highlight-color: transparent;
@@ -37,12 +39,12 @@
   }
 
   .app {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    align-content: start;
+    gap: 28px;
     max-width: 520px;
-    min-height: 100vh;
-    min-height: 100dvh;
     margin: 0 auto;
+    padding: calc(14px + env(safe-area-inset-top)) 20px calc(40px + env(safe-area-inset-bottom));
   }
 
   h1, h2, p, ul, fieldset { margin: 0; padding: 0; border: 0; }
@@ -60,89 +62,83 @@
     background: var(--fill);
     cursor: pointer;
     touch-action: manipulation;
-    -webkit-user-select: none;
-    user-select: none;
   }
   button:disabled { opacity: .6; cursor: default; }
   :focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
-
   .solid { background: var(--text); color: #1c1e29; font-weight: 600; }
   .quiet { margin: 0 -4px; padding: 0 4px; background: none; color: var(--soft); text-decoration: underline; text-underline-offset: 3px; }
 
-  /* ---------- The room ---------- */
-  .room { position: relative; padding-top: env(safe-area-inset-top); }
-  .room h1 { padding: 16px 20px 0; }
-  .scene { display: block; width: 100%; margin: -14px 0 -1px; overflow: visible; }
-  .halo { mix-blend-mode: screen; pointer-events: none; }
-  .piece { cursor: pointer; }
-  .wood { fill: var(--wood-now, var(--wood)); }
-  .seam { fill: none; stroke: var(--seam); stroke-width: 2; }
-  .pillow { fill: var(--pillow-now, var(--pillow)); }
-  .cover { fill: var(--duvet-now, var(--duvet)); }
-  .sheet { fill: var(--pillow-now, var(--pillow)); opacity: .55; }
-  .floor { stroke: var(--line); stroke-width: 1; opacity: .5; }
-  .strip { fill: none; stroke: var(--unlit); stroke-width: 5; stroke-linejoin: round; }
-  .strip.unknown { stroke-width: 2.5; }
-
-  /* ---------- The duvet, where the controls sit ---------- */
-  .duvet {
-    flex: 1;
-    display: grid;
-    align-content: start;
-    gap: 32px;
-    padding: 4px 20px calc(40px + env(safe-area-inset-bottom));
-    background: var(--duvet-now, var(--duvet));
-  }
-  #controls { display: grid; gap: 32px; -webkit-user-select: none; user-select: none; }
-  #controls input, .device { -webkit-user-select: text; user-select: text; }
-  section { display: grid; gap: 14px; }
-  .heading { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
-
-  .notice { padding: 14px 16px; border-radius: 14px; background: rgb(0 0 0 / .28); font-size: 15px; }
-
-  .rows > li { display: grid; gap: 4px; padding: 12px 0; border-top: 1px solid var(--line); }
-  .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
-  .row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-  .device { color: var(--soft); font-size: 14px; }
-
-  .looks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .look {
-    display: flex; align-items: center; gap: 12px;
-    min-height: 56px; padding: 8px 14px;
-    border-radius: 14px; text-align: left; line-height: 1.2;
-  }
-  .look svg { flex: none; }
-  .look span { overflow-wrap: anywhere; }
-  .look.wide { grid-column: 1 / -1; justify-content: center; background: none; border: 1.5px dashed var(--line); }
-  .look small { display: block; font-size: 14px; }
-  @media (max-width: 350px) { .look { gap: 8px; padding: 8px 10px; } }
-
-  #name-look { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
-  #name-look label { flex: 1 1 100%; display: grid; gap: 6px; font-size: 15px; }
   input[type=text], select {
     width: 100%; min-height: 44px; padding: 0 12px;
     border: 1.5px solid var(--line); border-radius: 12px;
-    background: rgb(0 0 0 / .22); font-size: 16px;
+    background: rgb(0 0 0 / .25); font-size: 16px;
   }
 
-  .pieces { display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 8px; }
-  .pieces button {
-    display: grid; align-content: center; justify-items: center;
-    min-height: 60px; padding: 6px 4px;
-    border-radius: 14px; background: none;
-    box-shadow: inset 0 0 0 1.5px var(--line);
-    color: var(--soft); line-height: 1.25;
-  }
-  .pieces button[aria-pressed=true] { background: var(--fill-strong); box-shadow: none; color: var(--text); }
-  .pieces b { font-weight: 600; }
-  .pieces span { font-size: 14px; }
+  header, .heading, .target, .away { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .box { padding: 14px 16px; border-radius: 14px; background: rgb(0 0 0 / .28); font-size: 15px; }
+  .empty { display: grid; justify-items: start; gap: 14px; padding: 20px 0 8px; }
+  .empty .tape { width: 100%; margin-bottom: 6px; }
 
-  .target { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  /* ---------- The lights: each one is a strip, lit the way it's lit in the room ---------- */
+  #lights { display: grid; gap: 10px; }
+  .light { position: relative; }
+  .glow {
+    position: absolute; inset: -34px -20px -64px; opacity: 0;
+    pointer-events: none; mix-blend-mode: screen;
+    -webkit-mask-image: radial-gradient(50% 50% at 50% 50%, rgb(0 0 0 / .58), rgb(0 0 0 / .26) 50%, transparent);
+    mask-image: radial-gradient(50% 50% at 50% 50%, rgb(0 0 0 / .58), rgb(0 0 0 / .26) 50%, transparent);
+  }
+  @media (min-width: 640px) { .glow { inset: -34px -60px -64px; } }
+  .pick {
+    position: relative;
+    display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 9px 12px;
+    width: 100%; padding: 11px 14px 15px;
+    border-radius: 16px; background: rgb(15 17 24 / .6); color: var(--soft); text-align: left;
+  }
+  .pick[aria-pressed=true] { color: var(--text); box-shadow: inset 0 0 0 1.5px rgb(240 238 247 / .6); }
+  .pick .state { margin-right: 36px; font-size: 15px; font-variant-numeric: tabular-nums; }
+  .name { font-weight: 600; overflow-wrap: anywhere; }
+  .tape { position: relative; grid-column: 1 / -1; height: 18px; border-radius: 4px; background: var(--tape); }
+  .leds, .leds::after {
+    position: absolute; inset: 4px;
+    width: calc(100% - 8px); width: round(down, 100% - 8px, 15px); margin: 0 auto;
+    background: var(--unlit);
+    -webkit-mask: var(--led) 0 0 / 15px 10px repeat-x;
+    mask: var(--led) 0 0 / 15px 10px repeat-x;
+  }
+  .leds.on::after { content: ""; inset: 0; width: auto; background: #fff; opacity: .75; -webkit-mask-image: var(--core); mask-image: var(--core); }
+  .more { position: absolute; top: 1px; right: 4px; width: 44px; padding: 0; background: none; }
+  .more svg { display: block; margin: auto; fill: currentColor; }
+  .away { min-height: 60px; padding: 8px 4px 8px 14px; border-radius: 16px; box-shadow: inset 0 0 0 1.5px var(--line); }
+  .away > div { flex: 1; }
+  .away .state { color: var(--soft); font-size: 15px; }
+  .away .more { position: static; margin-left: -8px; }
+  .light > .help { padding: 8px 14px 0; }
+
+  .settings { position: relative; display: grid; gap: 14px; margin-top: 8px; padding: 14px; border-radius: 16px; background: rgb(15 17 24 / .6); }
+  .settings label { display: grid; gap: 6px; font-size: 15px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  /* ---------- Controls ---------- */
+  #controls { display: grid; gap: 28px; -webkit-user-select: none; user-select: none; }
+  #controls input[type=text] { -webkit-user-select: text; user-select: text; }
+  .target p { overflow-wrap: anywhere; }
+  #change-all { min-height: 0; margin: -11px -4px; padding: 11px 4px; }
   #power { flex: none; min-width: 104px; }
+  section { display: grid; gap: 12px; }
+
+  .looks { display: flex; gap: 8px; margin: 0 -20px; padding: 2px 20px; overflow-x: auto; scrollbar-width: none; }
+  .looks::-webkit-scrollbar { display: none; }
+  .look { flex: none; display: flex; align-items: center; gap: 10px; padding: 0 16px 0 14px; }
+  .look i { display: flex; gap: 3px; }
+  .look i > span { width: 9px; height: 10px; border-radius: 2.5px; background: var(--unlit); }
+  #name-look { display: grid; grid-template-columns: 1fr auto auto; align-items: end; gap: 8px; }
+  #name-look label { grid-column: 1 / -1; display: grid; gap: 6px; font-size: 15px; }
+  #name-look button { grid-row: 2; }
 
   .group { display: grid; gap: 16px; }
   .field {
-    position: relative; height: 164px;
+    position: relative; height: 156px;
     border-radius: 14px; touch-action: none; cursor: crosshair;
     background:
       linear-gradient(to top, #fff, rgb(255 255 255 / 0)),
@@ -151,7 +147,6 @@
   .puck {
     position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px;
     border: 4px solid #fff; border-radius: 50%;
-    background: var(--target);
     box-shadow: 0 0 0 1.5px rgb(0 0 0 / .45), 0 2px 6px rgb(0 0 0 / .35);
     pointer-events: none;
   }
@@ -175,124 +170,75 @@
   .chips { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 10px; }
   .chips button { padding: 0; font-size: 15px; }
   .chips button[aria-pressed=true] { background: var(--text); color: #1c1e29; font-weight: 600; }
-
-  summary { min-height: 44px; display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 17px; font-weight: 600; list-style: none; }
-  summary::-webkit-details-marker { display: none; }
-  summary::after { content: ""; width: 8px; height: 8px; border: solid var(--soft); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
-  details[open] summary::after { transform: translateY(2px) rotate(225deg); }
-  .pick-set { display: grid; gap: 6px; margin-top: 6px; font-size: 15px; }
 </style>
 </head>
 <body>
-<div class="app">
-
-  <header class="room">
+<main class="app">
+  <header>
     <h1>ELK BLE remote</h1>
-    <svg class="scene" viewBox="0 0 390 293" aria-hidden="true">
-      <defs>
-        <linearGradient id="rainbow"><stop stop-color="#f55"/><stop offset=".5" stop-color="#5f8"/><stop offset="1" stop-color="#77f"/></linearGradient>
-        <radialGradient id="glow-left"><stop offset="0" stop-opacity=".9"/><stop offset="1" stop-opacity="0"/></radialGradient>
-        <radialGradient id="glow-head"><stop offset="0" stop-opacity=".95"/><stop offset=".5" stop-opacity=".38"/><stop offset="1" stop-opacity="0"/></radialGradient>
-        <radialGradient id="glow-right"><stop offset="0" stop-opacity=".9"/><stop offset="1" stop-opacity="0"/></radialGradient>
-      </defs>
-
-      <line class="floor" x1="0" x2="390" y1="238" y2="238"/>
-      <ellipse class="halo" id="halo-head" cx="195" cy="122" rx="235" ry="158" fill="url(#glow-head)"/>
-      <ellipse class="halo" id="halo-left" cx="48" cy="192" rx="112" ry="98" fill="url(#glow-left)"/>
-      <ellipse class="halo" id="halo-right" cx="342" cy="192" rx="112" ry="98" fill="url(#glow-right)"/>
-
-      <g class="piece" data-piece="head">
-        <path class="wood" d="M92 214V84a26 26 0 0 1 26-26h154a26 26 0 0 1 26 26v130z"/>
-        <path class="seam" d="M126 59v150M160.500 58v151M195 58v151M229.500 58v151M264 59v150"/>
-        <g id="strip-head"></g>
-      </g>
-
-      <g class="piece" data-piece="left">
-        <path class="wood" d="M16 236v-87h64v87z"/>
-        <path class="wood" d="M12 149v-4a3 3 0 0 1 3-3h66a3 3 0 0 1 3 3v4z"/>
-        <path class="seam" d="M24 193h48M42 173h12M42 213h12"/>
-        <path class="strip" id="strip-left" d="M19 235V152h58v83"/>
-      </g>
-
-      <g class="piece" data-piece="right">
-        <path class="wood" d="M310 236v-87h64v87z"/>
-        <path class="wood" d="M306 149v-4a3 3 0 0 1 3-3h66a3 3 0 0 1 3 3v4z"/>
-        <path class="seam" d="M318 193h48M336 173h12M336 213h12"/>
-        <path class="strip" id="strip-right" d="M313 235V152h58v83"/>
-      </g>
-
-      <rect class="pillow" x="107" y="164" width="83" height="50" rx="19"/>
-      <rect class="pillow" x="200" y="164" width="83" height="50" rx="19"/>
-      <path class="cover" d="M88 216q0-16 16-16h182q16 0 16 16c2 30 34 56 88 66v12H0v-12c54-10 86-36 88-66z"/>
-      <path class="sheet" d="M88 216q0-16 16-16h182q16 0 16 16q0 4-4 4H92q-4 0-4-4z"/>
-    </svg>
+    <button id="add" type="button" hidden>Add a light</button>
   </header>
 
-  <main class="duvet">
-    <p class="notice" id="notice" role="status" hidden></p>
+  <div class="box" id="message" role="status" hidden></div>
 
-    <section id="connect" aria-labelledby="connect-title" hidden>
-      <h2 id="connect-title">Connect your lights</h2>
-      <p class="help">Close Lotus Lantern and Magic Lantern first. Each light only takes one connection at a time.</p>
-      <ul class="rows" id="connect-rows"></ul>
+  <div class="empty" id="empty" hidden>
+    <div class="tape" aria-hidden="true"><span class="leds"></span></div>
+    <h2>Add your first light</h2>
+    <p class="help">This works with lights made for Lotus Lantern, Magic Lantern and other ELK apps. Close that app first, because each light only takes one connection at a time.</p>
+    <button class="solid" id="add-first" type="button">Add a light</button>
+  </div>
+
+  <ul id="lights" aria-label="Your lights"></ul>
+
+  <div id="controls" hidden>
+    <div class="target">
+      <p><span id="target-text"></span> <button class="quiet" id="change-all" type="button" hidden>Change all</button></p>
+      <button class="solid" id="power" type="button"></button>
+    </div>
+
+    <section aria-labelledby="looks-title">
+      <div class="heading">
+        <h2 id="looks-title">Looks</h2>
+        <span class="actions">
+          <button class="quiet" id="remove-mode" type="button" hidden>Remove a look</button>
+          <button class="quiet" id="save-look" type="button">Save this look</button>
+        </span>
+      </div>
+      <form id="name-look" hidden>
+        <label>Name this look
+          <input type="text" id="look-name" maxlength="24" autocomplete="off" required>
+        </label>
+        <button class="solid" type="submit">Save</button>
+        <button type="button" id="cancel-name">Cancel</button>
+      </form>
+      <div class="looks" id="looks"></div>
     </section>
 
-    <div id="controls" hidden>
-      <section aria-labelledby="looks-title">
-        <div class="heading">
-          <h2 id="looks-title">Looks</h2>
-          <button class="quiet" id="remove-mode" type="button" hidden>Remove a look</button>
-        </div>
-        <div class="looks" id="looks"></div>
-        <form id="name-look" hidden>
-          <label>Name this look
-            <input type="text" id="look-name" maxlength="24" autocomplete="off" required>
-          </label>
-          <button class="solid" type="submit">Save</button>
-          <button type="button" id="cancel-name">Cancel</button>
-        </form>
-      </section>
-
-      <section aria-labelledby="adjust-title">
-        <h2 id="adjust-title">Adjust</h2>
-        <div class="pieces" id="pieces" role="group" aria-label="Which pieces to change"></div>
-        <div class="target">
-          <p><span id="target-text"></span> <button class="quiet" id="change-all" type="button" hidden>Change all</button></p>
-          <button class="solid" id="power" type="button"></button>
-        </div>
-
-        <div class="group">
-          <span class="label">Color</span>
-          <div class="field" id="field" role="slider" tabindex="0" aria-label="Color" aria-valuemin="0" aria-valuemax="359">
-            <span class="puck" id="puck"></span>
-          </div>
-        </div>
-
-        <label class="slider">
-          <span class="label">Brightness</span><output id="brightness-value"></output>
-          <input type="range" id="brightness" min="1" max="100">
-        </label>
-
-        <fieldset>
-          <legend>Motion</legend>
-          <div class="chips" id="motions"></div>
-        </fieldset>
-        <p class="help" id="motion-help" hidden></p>
-        <label class="slider" id="speed-row" hidden>
-          <span class="label">Speed</span><output id="speed-value"></output>
-          <input type="range" id="speed" min="1" max="100">
-        </label>
-      </section>
-
-      <details id="connections" hidden>
-        <summary>Connections</summary>
-        <p class="help">If the wrong nightstand lights up, swap them. If a light connects but ignores you, try another command set.</p>
-        <p style="margin:12px 0"><button id="swap" type="button">Swap left and right</button></p>
-        <ul class="rows" id="connection-rows"></ul>
-      </details>
+    <div class="group">
+      <span class="label">Color</span>
+      <div class="field" id="field" role="slider" tabindex="0" aria-label="Color" aria-valuemin="0" aria-valuemax="359">
+        <span class="puck" id="puck"></span>
+      </div>
     </div>
-  </main>
-</div>
+
+    <label class="slider">
+      <span class="label">Brightness</span><output id="brightness-value"></output>
+      <input type="range" id="brightness" min="1" max="100">
+    </label>
+
+    <section aria-label="Motion">
+      <fieldset>
+        <legend>Motion</legend>
+        <div class="chips" id="motions"></div>
+      </fieldset>
+      <p class="help" id="motion-help" hidden></p>
+      <label class="slider" id="speed-row" hidden>
+        <span class="label">Speed</span><output id="speed-value"></output>
+        <input type="range" id="speed" min="1" max="100">
+      </label>
+    </section>
+  </div>
+</main>
 
 <script>
 'use strict';
@@ -300,9 +246,9 @@
 /* =====================================================================
    1. HOW THE LIGHTS TALK
 
-   Both controllers listen on the same Bluetooth address and take short
-   messages of nine bytes, starting with 7e and ending with ef. The third
-   byte says what the message is about: 01 brightness, 02 speed,
+   Every ELK light listens on the same Bluetooth address and takes short
+   messages, usually nine bytes, starting with 7e and ending with ef. The
+   third byte says what the message is about: 01 brightness, 02 speed,
    03 motion, 04 power, 05 color.
 
    Capital letters get filled in when a message is sent:
@@ -311,9 +257,9 @@
      H M S D  hour, minute, second, day of the week
 
    A comma means "send these one after the other". "hello" is sent once
-   after connecting, because some headboard controllers ignore everything
-   until they get it. "gap" is how many milliseconds a light needs between
-   messages, if it needs more than the usual 100.
+   after connecting, because some MELK lights ignore everything until they
+   get it. "gap" is how many milliseconds a light needs between messages,
+   if it needs more than the usual 100.
 
    The bytes were worked out by two open-source projects:
    github.com/dave-code-ruiz/elkbledom (MIT) and
@@ -323,17 +269,34 @@
 const SERVICE = '0000fff0-0000-1000-8000-00805f9b34fb';
 const CONTROL = '0000fff3-0000-1000-8000-00805f9b34fb';
 
+// ELK lights show one color at a time (Lotus Lantern, duoCo Strip and others).
+const ELK = {
+  on:         '7e 00 04 f0 00 01 ff 00 ef',
+  off:        '7e 00 04 00 00 00 ff 00 ef',
+  color:      '7e 00 05 03 R G B 00 ef',
+  brightness: '7e 00 01 N ff 00 ff 00 ef',
+  motion:     '7e 00 03 N 03 00 00 00 ef',
+  speed:      '7e 00 02 N 00 00 00 00 ef',
+};
+
+// MELK lights can move colors along the strip (Magic Lantern). Models disagree
+// on the "on" byte, so this general set sends both versions.
+const MELK = {
+  hello:      '7e 07 83, 7e 04 04',
+  on:         '7e 00 04 01 00 00 00 00 ef, 7e 04 04 f0 00 01 ff 00 ef',
+  off:        '7e 00 04 00 00 00 ff 00 ef',
+  color:      '7e 00 05 03 R G B 00 ef',
+  brightness: '7e 04 01 N ff 00 ff 00 ef',
+  motion:     '7e 05 03 N 06 ff ff 00 ef',
+  speed:      '7e 04 02 N ff ff ff 00 ef',
+};
+
+// A light uses the longest name here that its own Bluetooth name starts with.
+// Each model lists only what it does differently.
 const COMMAND_SETS = {
-  // Nightstands (the Lotus Lantern type)
-  'ELK': {
-    on:         '7e 00 04 f0 00 01 ff 00 ef',
-    off:        '7e 00 04 00 00 00 ff 00 ef',
-    color:      '7e 00 05 03 R G B 00 ef',
-    brightness: '7e 00 01 N ff 00 ff 00 ef',
-    motion:     '7e 00 03 N 03 00 00 00 ef',
-    speed:      '7e 00 02 N 00 00 00 00 ef',
-  },
+  'ELK': ELK,
   'ELK-BLEDOB': {
+    ...ELK,
     on:         '7e 07 04 ff 00 01 02 01 ef',
     off:        '7e 07 04 00 00 00 02 01 ef',
     color:      '7e 07 05 03 R G B 0a ef',
@@ -342,52 +305,57 @@ const COMMAND_SETS = {
     speed:      '7e 07 02 N 00 00 00 00 ef',
   },
   'ELK-BLEDDM': {
+    ...ELK,
     on:         '7e 04 04 f0 00 01 ff 00 ef',
     off:        '7e 04 04 00 00 00 ff 00 ef',
-    color:      '7e 00 05 03 R G B 00 ef',
     brightness: '7e 04 01 N ff 00 ff 00 ef',
     motion:     '7e 05 03 N 03 ff ff 00 ef',
     speed:      '7e 04 02 N ff ff ff 00 ef',
     gap:        300,
   },
-
-  // Headboard (the Magic Lantern type). Models disagree on the "on" byte,
-  // so the general set sends both versions.
-  'MELK': {
-    hello:      '7e 07 83, 7e 04 04',
-    on:         '7e 00 04 01 00 00 00 00 ef, 7e 04 04 f0 00 01 ff 00 ef',
-    off:        '7e 00 04 00 00 00 ff 00 ef',
-    color:      '7e 00 05 03 R G B 00 ef',
-    brightness: '7e 04 01 N ff 00 ff 00 ef',
-    motion:     '7e 05 03 N 06 ff ff 00 ef',
-    speed:      '7e 04 02 N ff ff ff 00 ef',
+  'ELK-BTC': {
+    ...ELK,
+    color:      '7e 00 05 03 R G B 0a ef',
+    brightness: '7e 00 01 N 00 00 00 00 ef',
+    motion:     '7e 00 03 N 03 ff ff 00 ef',
   },
+  'ELK-BULB': {
+    ...ELK,
+    on:         '7e 00 04 01 00 00 00 00 ef',
+    brightness: '7e 04 01 N ff 00 ff 00 ef',
+  },
+  'ELK-BULB2': {
+    ...ELK,
+    off:        '7e 00 04 01 00 00 00 00 ef',
+    brightness: '7e 04 01 N ff 00 ff 00 ef',
+  },
+  'ELK-LAMPL': {
+    ...ELK,
+    on:         '7e 00 04 01 00 00 00 00 ef',
+    brightness: '7e 04 01 N ff 00 ff 00 ef',
+    motion:     '7e 00 03 N 03 00 00 00 00 ef',
+  },
+
+  'MELK': MELK,
   'MELK-OA10': {
-    hello:      '7e 07 83, 7e 04 04',
+    ...MELK,
     on:         '7e 04 04 f0 00 01 ff 00 ef',
     off:        '7e 04 04 00 00 00 ff 00 ef',
-    color:      '7e 00 05 03 R G B 00 ef',
     brightness: '7e 04 01 N 01 ff ff 00 ef',
-    motion:     '7e 05 03 N 06 ff ff 00 ef',
-    speed:      '7e 04 02 N ff ff ff 00 ef',
   },
   'MELK-OG10': {
-    hello:      '7e 07 83, 7e 04 04',
+    ...MELK,
     on:         '7e 07 04 ff 00 01 02 01 ef',
     off:        '7e 07 04 00 00 00 02 00 ef',
-    color:      '7e 00 05 03 R G B 00 ef',
-    brightness: '7e 04 01 N ff 00 ff 00 ef',
-    motion:     '7e 05 03 N 06 ff ff 00 ef',
-    speed:      '7e 04 02 N ff ff ff 00 ef',
   },
   'MELK-OF21': {
+    ...MELK,
     hello:      '7e 06 83 H M S D 00 ef, 7e 07 37 ff ff ff 00 ff ef',
     on:         '7e 07 04 ff 00 01 02 01 ef',
     off:        '7e 07 04 00 00 00 02 01 ef',
     color:      '7e 07 05 03 R G B 10 ef',
     brightness: '7e 04 01 N 01 ff 02 01 ef',
     motion:     '7e 07 03 N 06 ff ff 00 ef',
-    speed:      '7e 04 02 N ff ff ff 00 ef',
   },
 };
 
@@ -399,8 +367,8 @@ const SAME_AS = {
   'MELK-OF10': 'MELK-OA10',
 };
 
-// The same motion has a different number on each type. The nightstands show
-// one color at a time, so Wave and Chase use their nearest match.
+// The same motion has a different number on each type. ELK lights can't move
+// a color along the strip, so Wave and Chase use their nearest match there.
 const MOTIONS = {
   fade:  { label: 'Fade',  ELK: 138, MELK: 199 },
   jump:  { label: 'Jump',  ELK: 136, MELK: 193 },
@@ -418,55 +386,61 @@ function encode(template, values = {}) {
 }
 
 // Find the command set for a Bluetooth name such as "MELK-OA10 5B".
-function setFor(piece) {
-  const name = ((piece.device && piece.device.name) || '').toUpperCase();
+function setFor(bluetoothName) {
   const known = [...Object.keys(COMMAND_SETS), ...Object.keys(SAME_AS)];
-  const matches = known.filter((key) => { return name.startsWith(key); });
+  const matches = known.filter((key) => { return (bluetoothName || '').toUpperCase().startsWith(key); });
   const best = matches.sort((a, b) => { return b.length - a.length; })[0];
-  return SAME_AS[best] || best || piece.namePrefix;
+  return SAME_AS[best] || best || 'ELK';
 }
 
 
 /* =====================================================================
-   2. THE THREE PIECES
+   2. YOUR LIGHTS
    ===================================================================== */
 
 // Hue goes around the color wheel (0 to 359). Strength 0 is white, 1 is full color.
 const START = { power: true, hue: 20, strength: 0.94, brightness: 40, motion: null, speed: 50 };
 
-function makePiece(id, name, short, namePrefix) {
+function makeLight(saved) {
   return {
-    id, name, short, namePrefix,
-    look: { ...START },
+    id: `light-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    name: 'Light',
+    bluetoothName: '',
+    deviceId: null,        // lets the page recognize this light next time
+    commandSet: null,      // chosen by hand in its settings
+    ...saved,
+    look: { ...START, ...saved.look },
     status: 'idle',        // idle, connecting, ready or lost
     note: '',              // what went wrong last, in plain words
     device: null,          // the Bluetooth device
     control: null,         // where its messages are written
-    deviceId: null,        // remembered so it can reconnect next time
-    commandSet: null,      // chosen by hand under Connections
     wanted: false,         // reconnect by itself if it drops
     outbox: new Map(),     // newest unsent message of each kind
     sending: false,
   };
 }
 
-const pieces = {
-  left:  makePiece('left', 'Left nightstand', 'Left', 'ELK'),
-  head:  makePiece('head', 'Headboard', 'Headboard', 'MELK'),
-  right: makePiece('right', 'Right nightstand', 'Right', 'ELK'),
-};
-const ALL = Object.values(pieces);
-
-// Each look lists hue, strength and brightness. A piece that is left out turns off.
-const LOOKS = [
-  { name: 'Wind down', left: [26, 0.9, 30], head: [18, 0.95, 40], right: [26, 0.9, 30] },
-  { name: 'Reading', left: [30, 0.45, 100], head: [30, 0.45, 55], right: [30, 0.45, 100] },
-  { name: 'Movie', left: [265, 1, 15], head: [232, 0.95, 30], right: [265, 1, 15] },
-  { name: 'Night light', left: [12, 1, 8], right: [12, 1, 8] },
+// Shown when the browser has no Bluetooth, so you can still look around.
+const SAMPLES = [
+  { id: 'sample-1', name: 'Desk strip', bluetoothName: 'ELK-BLEDOM' },
+  { id: 'sample-2', name: 'Bookshelf', bluetoothName: 'MELK-OA10', look: { hue: 262, strength: 0.9, brightness: 60 } },
+  { id: 'sample-3', name: 'Behind the TV', bluetoothName: 'ELK-BLEDOM', look: { hue: 196, strength: 0.9, brightness: 45 } },
 ];
 
-let selected = new Set(['left', 'head', 'right']);
+// Each look is a list of colors: hue, strength, brightness. Lights take turns,
+// so with two colors every other light gets the second one.
+const LOOKS = [
+  { name: 'Wind down', colors: [[18, 0.95, 40], [30, 0.9, 30]] },
+  { name: 'Reading', colors: [[30, 0.45, 90]] },
+  { name: 'Movie', colors: [[232, 0.95, 30], [268, 1, 18]] },
+  { name: 'Night light', colors: [[12, 1, 8]] },
+];
+
+let lights = [];
 let savedLooks = [];
+let selected = null;       // null means every light, otherwise a set of ids
+let editing = null;        // id of the light whose settings are open
+let forgetting = null;     // id of the light waiting for a second tap on Forget
 let removing = false;
 
 const hasBluetooth = Boolean(navigator.bluetooth && navigator.bluetooth.requestDevice);
@@ -476,13 +450,15 @@ const $ = (id) => { return document.getElementById(id); };
 const pause = (ms) => { return new Promise((done) => { setTimeout(done, ms); }); };
 const clamp = (n, low, high) => { return Math.min(high, Math.max(low, n)); };
 
-// Without Bluetooth the controls still work on the drawing, so you can look around.
-function usable(piece) {
-  return !hasBluetooth || piece.status === 'ready';
+function usable(light) { return !hasBluetooth || light.status === 'ready'; }
+
+function selectedLights() {
+  return lights.filter((light) => { return usable(light) && (!selected || selected.has(light.id)); });
 }
 
-function selectedPieces() {
-  return ALL.filter((piece) => { return usable(piece) && selected.has(piece.id); });
+function commandSetOf(light) {
+  const key = light.commandSet || setFor(light.bluetoothName);
+  return { key, family: key.startsWith('MELK') ? 'MELK' : 'ELK', ...COMMAND_SETS[key] };
 }
 
 
@@ -490,36 +466,31 @@ function selectedPieces() {
    3. SENDING
    ===================================================================== */
 
-function commandSetOf(piece) {
-  const key = piece.commandSet || setFor(piece);
-  return { key, family: key.startsWith('MELK') ? 'MELK' : 'ELK', ...COMMAND_SETS[key] };
-}
-
 // Dragging a slider makes far more messages than a light can take. Only the
 // newest message of each kind waits in the outbox, so lights never fall behind.
-function send(piece, kind, template, values) {
-  if (!piece.control) { return; }
-  piece.outbox.set(kind, encode(template, values));
-  if (!piece.sending) { empty(piece); }
+function send(light, kind, template, values) {
+  if (!light.control) { return; }
+  light.outbox.set(kind, encode(template, values));
+  if (!light.sending) { empty(light); }
 }
 
-async function empty(piece) {
-  const { gap = 100 } = commandSetOf(piece);
-  piece.sending = true;
-  while (piece.outbox.size > 0 && piece.control) {
-    const [kind, messages] = piece.outbox.entries().next().value;
-    piece.outbox.delete(kind);
+async function empty(light) {
+  const { gap = 100 } = commandSetOf(light);
+  light.sending = true;
+  while (light.outbox.size > 0 && light.control) {
+    const [kind, messages] = light.outbox.entries().next().value;
+    light.outbox.delete(kind);
     for (const message of messages) {
       try {
-        await write(piece.control, message);
+        await write(light.control, message);
       } catch (error) {
-        console.warn(`${piece.name} missed a message:`, error);
+        console.warn(`${light.name} missed a message:`, error);
       }
       await pause(gap);
     }
   }
-  piece.outbox.clear();
-  piece.sending = false;
+  light.outbox.clear();
+  light.sending = false;
 }
 
 function write(control, message) {
@@ -528,73 +499,72 @@ function write(control, message) {
     : control.writeValue(message);
 }
 
-function sendColor(piece) {
-  const [R, G, B] = toRgb(piece.look.hue, piece.look.strength);
-  piece.outbox.delete('motion');
-  piece.outbox.delete('speed');
-  send(piece, 'color', commandSetOf(piece).color, { R, G, B });
+function sendColor(light) {
+  const [R, G, B] = toRgb(light.look.hue, light.look.strength);
+  light.outbox.delete('motion');
+  light.outbox.delete('speed');
+  send(light, 'color', commandSetOf(light).color, { R, G, B });
 }
 
-function sendMotion(piece) {
-  const set = commandSetOf(piece);
-  piece.outbox.delete('color');
-  send(piece, 'motion', set.motion, { N: MOTIONS[piece.look.motion][set.family] });
-  sendSpeed(piece);
+function sendMotion(light) {
+  const set = commandSetOf(light);
+  light.outbox.delete('color');
+  send(light, 'motion', set.motion, { N: MOTIONS[light.look.motion][set.family] });
+  sendSpeed(light);
 }
 
-function sendSpeed(piece) {
-  send(piece, 'speed', commandSetOf(piece).speed, { N: piece.look.speed });
+function sendSpeed(light) {
+  send(light, 'speed', commandSetOf(light).speed, { N: light.look.speed });
 }
 
-function sendBrightness(piece) {
-  send(piece, 'brightness', commandSetOf(piece).brightness, { N: piece.look.brightness });
+function sendBrightness(light) {
+  send(light, 'brightness', commandSetOf(light).brightness, { N: light.look.brightness });
 }
 
 // Send everything, for example after connecting or picking a look.
-function sendLook(piece) {
-  const set = commandSetOf(piece);
-  piece.outbox.clear();
-  if (!piece.look.power) {
-    send(piece, 'power', set.off);
+function sendLook(light) {
+  const set = commandSetOf(light);
+  light.outbox.clear();
+  if (!light.look.power) {
+    send(light, 'power', set.off);
     return;
   }
-  send(piece, 'power', set.on);
-  if (piece.look.motion) { sendMotion(piece); } else { sendColor(piece); }
-  sendBrightness(piece);
+  send(light, 'power', set.on);
+  if (light.look.motion) { sendMotion(light); } else { sendColor(light); }
+  sendBrightness(light);
 }
 
 // Every control ends up here. Touching a light that is off turns it on.
 function change(changes) {
-  for (const piece of selectedPieces()) {
-    const { look } = piece;
+  for (const light of selectedLights()) {
+    const { look } = light;
     const wasOff = !look.power;
     if (!('power' in changes)) { look.power = true; }
     if ('hue' in changes) { look.motion = null; }
     Object.assign(look, changes);
 
-    if (wasOff || 'power' in changes) { sendLook(piece); }
-    else if ('hue' in changes) { sendColor(piece); }
-    else if ('motion' in changes) { if (look.motion) { sendMotion(piece); } else { sendColor(piece); } }
-    else if ('brightness' in changes) { sendBrightness(piece); }
-    else if ('speed' in changes) { sendSpeed(piece); }
+    if (wasOff || 'power' in changes) { sendLook(light); }
+    else if ('hue' in changes) { sendColor(light); }
+    else if ('motion' in changes) { if (look.motion) { sendMotion(light); } else { sendColor(light); } }
+    else if ('brightness' in changes) { sendBrightness(light); }
+    else if ('speed' in changes) { sendSpeed(light); }
   }
   remember();
   refresh();
 }
 
 function applyLook(chosen) {
-  for (const piece of ALL) {
-    const part = chosen[piece.id];
-    if (Array.isArray(part)) {
-      const [hue, strength, brightness] = part;
-      piece.look = { ...piece.look, power: true, motion: null, hue, strength, brightness };
-    } else if (part) {
-      piece.look = { ...piece.look, ...part };
+  selectedLights().forEach((light, i) => {
+    if (chosen.colors) {
+      const [hue, strength, brightness] = chosen.colors[i % chosen.colors.length];
+      light.look = { ...light.look, power: true, motion: null, hue, strength, brightness };
+    } else if (chosen.lights[light.id]) {
+      light.look = { ...light.look, ...chosen.lights[light.id] };
     } else {
-      piece.look = { ...piece.look, power: false };
+      return;   // added after this look was saved
     }
-    sendLook(piece);
-  }
+    sendLook(light);
+  });
   remember();
   refresh();
 }
@@ -604,64 +574,91 @@ function applyLook(chosen) {
    4. CONNECTING
    ===================================================================== */
 
-async function connect(piece, showEverything = false) {
-  // A light that dropped can be reached again without picking it from the list.
-  if (piece.device && !showEverything) {
-    try {
-      await open(piece, piece.device);
-    } catch (error) {
-      piece.device = null;
-      fail(piece, 'Couldn’t reach it. Unplug it for 10 seconds, plug it back in, then tap Connect.');
-    }
-    return;
-  }
+const NOT_LISTED = 'If your light wasn’t in the list, close its old app and try again.';
+const UNREACHABLE = 'Couldn’t reach it. Close its old app, unplug it for 10 seconds, plug it back in, then try again.';
 
-  piece.status = 'connecting';
-  piece.note = '';
-  render();
-
-  let device;
+// Ask the browser to show its list of nearby lights. Returns a device or a note.
+async function choose(filters) {
   try {
-    device = await navigator.bluetooth.requestDevice(showEverything
-      ? { acceptAllDevices: true, optionalServices: [SERVICE] }
-      : { filters: [{ namePrefix: piece.namePrefix }], optionalServices: [SERVICE] });
+    const options = filters ? { filters } : { acceptAllDevices: true };
+    return { device: await navigator.bluetooth.requestDevice({ ...options, optionalServices: [SERVICE] }) };
   } catch (error) {
-    fail(piece, /adapter|turned off|not available|disabled/i.test(String(error?.message || error))
+    return { note: /adapter|turned off|not available|disabled/i.test(String(error?.message || error))
       ? 'Bluetooth is off or missing on this device. Turn it on, then try again.'
-      : 'Nothing was picked. If your light wasn’t in the list, close its old app and try again.');
-    return;
-  }
-
-  const taken = ALL.find((other) => { return other !== piece && other.control && other.device.id === device.id; });
-  if (taken) {
-    fail(piece, `That one is already connected as the ${taken.name.toLowerCase()}. Pick the other one.`);
-    return;
-  }
-
-  try {
-    await open(piece, device, true);
-  } catch (error) {
-    piece.device = null;
-    fail(piece, error?.name === 'NotFoundError'
-      ? 'That device doesn’t take Lotus Lantern or Magic Lantern commands. Pick another one.'
-      : 'Couldn’t reach it. Close its old app, unplug it for 10 seconds, plug it back in, then try again.');
+      : `Nothing was picked. ${NOT_LISTED}` };
   }
 }
 
-function fail(piece, note) {
-  piece.status = 'idle';
-  piece.wanted = false;
-  piece.control = null;
-  piece.note = note;
+async function addLight(showEverything = false) {
+  say('');
+  const { device, note } = await choose(showEverything ? null : [{ namePrefix: 'ELK' }, { namePrefix: 'MELK' }]);
+  if (!device) { say(note, true); return; }
+
+  const known = lights.find((light) => { return light.deviceId === device.id; });
+  if (known) {
+    say(`That’s ${known.name}, which you’ve already added.`);
+    if (!known.control) { await connectTo(known, device); }
+    return;
+  }
+
+  const light = makeLight({ name: `Light ${lights.length + 1}`, bluetoothName: (device.name || '').trim(), deviceId: device.id });
+  lights.push(light);
   render();
+  try {
+    await open(light, device, true);
+    editing = light.id;
+    render();
+    $(`name-${light.id}`).select();
+  } catch (error) {
+    lights = lights.filter((other) => { return other !== light; });
+    say(error?.name === 'NotFoundError' ? 'That device isn’t an ELK light. Pick another one.' : UNREACHABLE, true);
+    render();
+  }
+}
+
+// Connect a light you've added before.
+async function connect(light) {
+  say('');
+  if (light.device) { await connectTo(light, light.device); return; }
+
+  light.status = 'connecting';
+  light.note = '';
+  render();
+  const prefix = light.bluetoothName.split(' ')[0];
+  const { device, note } = await choose(prefix ? [{ namePrefix: prefix }] : null);
+  light.status = 'idle';
+  if (!device) { light.note = note; render(); return; }
+
+  // Identical lights look the same in the browser's list, so check which one this is.
+  const owner = lights.find((other) => { return other.deviceId === device.id; });
+  if (owner && owner !== light) {
+    say(owner.control
+      ? `That one is already connected as ${owner.name}. Pick the other one.`
+      : `That one is ${owner.name}, so it’s connected under that name.`);
+    render();
+    if (!owner.control) { await connectTo(owner, device, true); }
+    return;
+  }
+  await connectTo(light, device, true);
+}
+
+async function connectTo(light, device, blink = false) {
+  try {
+    await open(light, device, blink);
+  } catch (error) {
+    light.status = 'idle';
+    light.device = null;
+    light.note = UNREACHABLE;
+    render();
+  }
 }
 
 const watched = new WeakSet();
 
-async function open(piece, device, blink = false) {
-  piece.status = piece.status === 'lost' ? 'lost' : 'connecting';
-  piece.note = '';
-  piece.device = device;
+async function open(light, device, blink = false) {
+  light.status = light.status === 'lost' ? 'lost' : 'connecting';
+  light.note = '';
+  light.device = device;
   render();
 
   if (!watched.has(device)) {
@@ -670,7 +667,8 @@ async function open(piece, device, blink = false) {
   }
 
   const control = await reach(device);
-  const { hello } = commandSetOf(piece);
+  light.bluetoothName = (device.name || light.bluetoothName).trim();
+  const { hello } = commandSetOf(light);
   if (hello) {
     const now = new Date();
     const clock = { H: now.getHours(), M: now.getMinutes(), S: now.getSeconds(), D: now.getDay() || 7 };
@@ -680,15 +678,15 @@ async function open(piece, device, blink = false) {
     }
   }
 
-  piece.control = control;
-  piece.deviceId = device.id;
-  piece.status = 'ready';
-  piece.wanted = true;
+  light.control = control;
+  light.deviceId = device.id;
+  light.status = 'ready';
+  light.wanted = true;
   if (blink) {
-    piece.look.power = true;
-    await flash(piece);
+    light.look.power = true;
+    await flash(light);
   } else {
-    sendLook(piece);
+    sendLook(light);
   }
   remember();
   render();
@@ -718,47 +716,64 @@ function within(ms, promise) {
 }
 
 // Off and on again (or on and off), so you can see which light this is.
-async function flash(piece) {
-  const set = commandSetOf(piece);
-  piece.outbox.clear();
-  send(piece, 'power', piece.look.power ? set.off : set.on);
+async function flash(light) {
+  const set = commandSetOf(light);
+  light.outbox.clear();
+  send(light, 'power', light.look.power ? set.off : set.on);
   await pause(600);
-  sendLook(piece);
+  sendLook(light);
 }
 
 async function dropped(event) {
   const device = event.target;
-  const piece = ALL.find((candidate) => { return candidate.device === device; });
-  if (!piece || !piece.control) { return; }
-  piece.control = null;
-  if (!piece.wanted) { return; }
+  const light = lights.find((candidate) => { return candidate.device === device; });
+  if (!light || !light.control) { return; }
+  light.control = null;
+  if (!light.wanted) { return; }
 
-  piece.status = 'lost';
+  light.status = 'lost';
   render();
   for (const wait of [1000, 3000, 8000]) {
     await pause(wait);
-    if (piece.status !== 'lost' || piece.device !== device) { return; }
+    if (light.status !== 'lost' || light.device !== device) { return; }
     try {
-      await open(piece, device);
+      await open(light, device);
       return;
     } catch (error) {
-      piece.status = 'lost';
+      light.status = 'lost';
     }
   }
-  piece.status = 'idle';
-  piece.note = 'Lost the connection. Move closer, then tap Reconnect.';
+  light.status = 'idle';
+  light.note = 'Lost the connection. Move closer, then tap Reconnect.';
   render();
 }
 
-function disconnect(piece) {
-  piece.wanted = false;
-  piece.control = null;
-  piece.status = 'idle';
-  piece.note = '';
-  piece.deviceId = null;
-  const { device } = piece;
-  piece.device = null;
+function disconnect(light) {
+  const { device } = light;
+  Object.assign(light, { wanted: false, control: null, device: null, status: 'idle', note: '' });
   if (device) { device.gatt.disconnect(); }
+  render();
+}
+
+function forget(light) {
+  if (forgetting !== light.id) { forgetting = light.id; render(); return; }
+  disconnect(light);
+  lights = lights.filter((other) => { return other !== light; });
+  if (selected) { selected.delete(light.id); }
+  if (selected && selected.size === 0) { selected = null; }
+  editing = null;
+  forgetting = null;
+  remember();
+  render();
+}
+
+// Trade the Bluetooth connections of two identical lights. Names and colors stay.
+function swap(a, b) {
+  // Let both outboxes empty first, so no message ends up with the wrong light.
+  if (a.sending || b.sending) { setTimeout(() => { swap(a, b); }, 60); return; }
+  for (const key of ['device', 'control', 'deviceId', 'commandSet']) { [a[key], b[key]] = [b[key], a[key]]; }
+  flash(a);
+  sendLook(b);
   remember();
   render();
 }
@@ -767,18 +782,18 @@ function disconnect(piece) {
 async function reconnectKnown() {
   if (!hasBluetooth || !navigator.bluetooth.getDevices) { return; }
   const known = await navigator.bluetooth.getDevices().catch(() => { return []; });
-  for (const piece of ALL) {
-    const device = known.find((candidate) => { return candidate.id === piece.deviceId; });
-    if (device) { connectAgain(piece, device); }
+  for (const light of lights) {
+    const device = known.find((candidate) => { return candidate.id === light.deviceId; });
+    if (device) { connectAgain(light, device); }
   }
 }
 
-async function connectAgain(piece, device) {
+async function connectAgain(light, device) {
   try {
-    await open(piece, device);
+    await open(light, device);
   } catch (error) {
-    piece.status = 'idle';
-    piece.note = 'Not in reach yet. Move closer, then tap Reconnect.';
+    light.status = 'idle';
+    light.note = 'Not in reach yet. Move closer, then tap Reconnect.';
     render();
   }
 }
@@ -786,58 +801,54 @@ async function connectAgain(piece, device) {
 // Phones cut Bluetooth while the screen is off. Pick up again on return.
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') { return; }
-  for (const piece of ALL) {
-    if (piece.wanted && piece.device && piece.status === 'idle') { connectAgain(piece, piece.device); }
+  for (const light of lights) {
+    if (light.wanted && light.device && light.status === 'idle') { connectAgain(light, light.device); }
   }
 });
-
-// Trade the two Bluetooth connections. Each side keeps its own color.
-function swapSides() {
-  const { left, right } = pieces;
-  // Let both outboxes empty first, so no message ends up with the wrong light.
-  if (left.sending || right.sending) { setTimeout(swapSides, 60); return; }
-  for (const key of ['status', 'note', 'device', 'control', 'deviceId', 'commandSet', 'wanted']) {
-    [left[key], right[key]] = [right[key], left[key]];
-  }
-  sendLook(left);
-  sendLook(right);
-  remember();
-  render();
-}
 
 
 /* =====================================================================
    5. REMEMBERING (on this phone or computer only)
    ===================================================================== */
 
+const STORE = 'elk-ble-remote';
 let saveTimer;
 
 function remember() {
+  if (!hasBluetooth) { return; }
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    const kept = {};
-    for (const { id, look, deviceId, commandSet } of ALL) { kept[id] = { look, deviceId, commandSet }; }
+    const kept = lights.map(({ id, name, bluetoothName, deviceId, commandSet, look }) => {
+      return { id, name, bluetoothName, deviceId, commandSet, look };
+    });
     try {
-      localStorage.setItem('elk-ble-remote', JSON.stringify({ pieces: kept, savedLooks }));
+      localStorage.setItem(STORE, JSON.stringify({ lights: kept, savedLooks }));
     } catch (error) {
-      console.warn('This browser won’t save settings:', error);
+      console.warn('This browser won’t save your lights:', error);
     }
   }, 300);
 }
 
 function recall() {
+  if (!hasBluetooth) { lights = SAMPLES.map(makeLight); return; }
   try {
-    const kept = JSON.parse(localStorage.getItem('elk-ble-remote')) || {};
-    savedLooks = kept.savedLooks || [];
-    for (const piece of ALL) {
-      const { look, deviceId = null, commandSet = null } = (kept.pieces || {})[piece.id] || {};
-      piece.look = { ...START, ...look };
-      piece.deviceId = deviceId;
-      piece.commandSet = commandSet in COMMAND_SETS ? commandSet : null;
-    }
+    const kept = JSON.parse(localStorage.getItem(STORE)) || {};
+    const { lights: old = [], savedLooks: looks = [] } = kept.pieces ? fromFirstVersion(kept) : kept;
+    lights = old.map(makeLight);
+    savedLooks = looks;
   } catch (error) {
     console.warn('Starting fresh:', error);
   }
+}
+
+// The first version had three fixed lights. Keep any that were connected then.
+function fromFirstVersion({ pieces, savedLooks: looks = [] }) {
+  const names = { head: ['Headboard', 'MELK'], left: ['Left nightstand', 'ELK'], right: ['Right nightstand', 'ELK'] };
+  const old = Object.keys(names).filter((id) => { return pieces[id]?.deviceId; });
+  return {
+    lights: old.map((id) => { return { id, name: names[id][0], bluetoothName: names[id][1], ...pieces[id] }; }),
+    savedLooks: old.length === 0 ? [] : looks.map(({ name, ...parts }) => { return { name, lights: parts }; }),
+  };
 }
 
 
@@ -868,101 +879,80 @@ function colorName(hue, strength) {
 
 
 /* =====================================================================
-   7. THE DRAWING
+   7. DRAWING THE STRIPS
    ===================================================================== */
 
-const SEGMENTS = 20;
-const HEAD_STRIP = 'M95 212V84a23 23 0 0 1 23-23h154a23 23 0 0 1 23 23v128';
-const stripParts = Array.from({ length: SEGMENTS }, (_, i) => {
-  const part = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  part.setAttribute('d', HEAD_STRIP);
-  part.setAttribute('class', 'strip');
-  part.setAttribute('pathLength', String(SEGMENTS));
-  part.setAttribute('stroke-dasharray', `1.04 ${SEGMENTS}`);
-  part.setAttribute('stroke-dashoffset', String(-i));
-  $('strip-head').append(part);
-  return part;
-});
-
-const haloStops = {};
-for (const { id } of ALL) { haloStops[id] = document.querySelectorAll(`#glow-${id} stop`); }
-
+const WALL = [28, 30, 41];
+const UNLIT = [59, 63, 82];
 const stillPlease = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-// What a piece looks like right now: one color for each part of its strip.
-function colorsOf(piece, seconds) {
-  const { hue, strength, motion, speed } = piece.look;
-  const count = piece.id === 'head' ? SEGMENTS : 1;
+// The colors along a strip right now, left to right. One color if it's the same all over.
+function colorsOf(light, seconds) {
+  const { hue, strength, motion, speed } = light.look;
+  if (!motion) { return [toRgb(hue, strength)]; }
+  const single = commandSetOf(light).family === 'ELK';
   const turn = stillPlease.matches ? 0.6 : (seconds * (0.02 + speed / 500)) % 1000;
-  const single = count === 1;
+  if (motion === 'fade' || (motion === 'wave' && single)) { return [toRgb((turn * 360) % 360, 1)]; }
+  if (motion === 'jump' || (motion === 'chase' && single)) { return [toRgb((Math.floor(turn * 7) * 60) % 360, 1)]; }
+
+  const count = 13;
   return Array.from({ length: count }, (_, i) => {
-    if (!motion) { return toRgb(hue, strength); }
-    if (motion === 'fade' || (motion === 'wave' && single)) { return toRgb((turn * 360) % 360, 1); }
-    if (motion === 'jump' || (motion === 'chase' && single)) { return toRgb((Math.floor(turn * 7) * 60) % 360, 1); }
     if (motion === 'wave') { return toRgb((((turn * 2 - i / count) % 1) + 1) % 1 * 360, 1); }
     const behind = (((turn * 3 * count - i) % count) + count) % count;
-    return mix([40, 43, 58], toRgb((Math.floor(turn * 3) * 60) % 360, 1), clamp(1 - behind / 7, 0, 1));
+    return mix(UNLIT, toRgb((Math.floor(turn * 3) * 60) % 360, 1), clamp(1 - behind / 5, 0, 1));
   });
 }
 
-function add(total, color, share) {
-  total.sum = total.sum.map((n, i) => { return n + color[i] * share; });
-  total.light += share;
-}
-
-function lit(base, { sum, light }, most) {
-  if (light === 0) { return base; }
-  return mix(base, sum.map((n) => { return n / light; }), most * Math.min(1, light));
-}
-
 function draw(seconds = performance.now() / 1000) {
-  const style = document.documentElement.style;
-  const room = { sum: [0, 0, 0], light: 0 };
-  const calm = { sum: [0, 0, 0], light: 0 };
+  const sum = [0, 0, 0];
+  let total = 0;
 
-  for (const piece of ALL) {
-    const on = usable(piece) && piece.look.power;
-    const colors = colorsOf(piece, seconds);
-    const main = colors[Math.floor(colors.length / 2)];
-    const level = on ? 0.2 + 0.8 * (piece.look.brightness / 100) ** 0.7 : 0;
-    const parts = piece.id === 'head' ? stripParts : [$(`strip-${piece.id}`)];
-    parts.forEach((part, i) => {
-      part.style.stroke = on ? css(mix([75, 79, 102], mix(colors[i], [255, 255, 255], 0.25), 0.3 + 0.7 * level)) : '';
-      part.classList.toggle('unknown', !usable(piece));
-    });
-    for (const stop of haloStops[piece.id]) { stop.style.stopColor = css(main); }
-    $(`halo-${piece.id}`).style.opacity = level;
+  for (const light of lights) {
+    const { glow, tape, leds } = light.parts || {};
+    if (!leds || !usable(light)) { continue; }
+    const on = light.look.power;
+    const colors = colorsOf(light, seconds);
+    const level = on ? 0.2 + 0.8 * (light.look.brightness / 100) ** 0.7 : 0;
+    const along = (list) => { return `linear-gradient(to right, ${(list.length === 1 ? [list[0], list[0]] : list).map(css).join(', ')})`; };
 
-    const share = level * (piece.id === 'head' ? 1 : 0.45);
-    add(room, main, share);
-    if (!piece.look.motion) { add(calm, main, share); }
+    tape.style.background = on ? along(colors.map((color) => { return mix([15, 17, 24], color, 0.42 * level); })) : '';
+    leds.classList.toggle('on', on);
+    leds.style.background = on ? along(colors.map((color) => { return mix(UNLIT, mix(color, [255, 255, 255], 0.12), 0.3 + 0.7 * level); })) : '';
+    glow.style.background = along(colors);
+    glow.style.opacity = level;
+
+    // Moving colors don't tint the page, so the controls stay calm while you use them.
+    if (on && !light.look.motion) {
+      colors[0].forEach((n, i) => { sum[i] += n * level; });
+      total += level;
+    }
   }
 
-  // The bed and furniture pick up a little of the light. The duvet ignores
-  // moving colors, so the controls don't flicker while you use them.
-  style.setProperty('--duvet-now', css(lit([42, 45, 60], calm, 0.13)));
-  style.setProperty('--pillow-now', css(lit([86, 90, 114], room, 0.34)));
-  style.setProperty('--wood-now', css(lit([36, 39, 52], room, 0.1)));
-
-  const [first] = selectedPieces();
+  const style = document.documentElement.style;
+  const tint = total ? sum.map((n) => { return n / total; }) : WALL;
+  style.setProperty('--wall-now', css(mix(WALL, tint, 0.09 * Math.min(1, total))));
+  const [first] = selectedLights();
   if (first) { style.setProperty('--target', css(colorsOf(first, seconds)[0])); }
 }
 
 let ticking;
 
 function animate() {
-  const moving = ALL.some((piece) => { return usable(piece) && piece.look.power && piece.look.motion; });
+  const moving = lights.some((light) => { return usable(light) && light.look.power && light.look.motion; });
   if (moving && !stillPlease.matches && !ticking) { ticking = setInterval(draw, 80); }
   if (!moving && ticking) { clearInterval(ticking); ticking = undefined; }
 }
 
 
 /* =====================================================================
-   8. THE CONTROLS
+   8. THE PAGE
    ===================================================================== */
 
 function make(tag, properties = {}, ...children) {
-  const element = Object.assign(document.createElement(tag), properties);
+  const element = document.createElement(tag);
+  for (const [key, value] of Object.entries(properties)) {
+    if (key === 'role' || key.startsWith('aria-')) { element.setAttribute(key, value); } else { element[key] = value; }
+  }
   element.append(...children);
   return element;
 }
@@ -971,147 +961,171 @@ function make(tag, properties = {}, ...children) {
 function refill(list, items) {
   const focused = document.activeElement && document.activeElement.id;
   list.replaceChildren(...items);
-  if (focused && $(focused)) { $(focused).focus(); }
+  if (focused && document.activeElement !== $(focused) && $(focused)) { $(focused).focus(); }
 }
 
-function tapPiece(id) {
-  const ready = ALL.filter(usable);
-  if (!usable(pieces[id])) { return; }
-  const everything = selectedPieces().length === ready.length;
-  if (everything && ready.length > 1) { selected = new Set([id]); }   // first tap: just this one
-  else if (selected.has(id)) { selected.delete(id); }
-  else { selected.add(id); }
-  if (selectedPieces().length === 0) { selected = new Set(Object.keys(pieces)); }
+function say(text, offerEverything = false) {
+  $('message').hidden = !text;
+  $('message').replaceChildren(text);
+  if (text && offerEverything) {
+    $('message').append(' ', make('button', { className: 'quiet', type: 'button', onclick: () => { addLight(true); } }, 'Show every Bluetooth device'));
+  }
+}
+
+// From "all lights", a tap picks just that light. After that, taps add and remove.
+function tapLight(light) {
+  const ready = lights.filter(usable);
+  if (!selected) { selected = ready.length > 1 ? new Set([light.id]) : null; }
+  else if (selected.has(light.id)) { selected.delete(light.id); }
+  else { selected.add(light.id); }
+  if (selected && [0, ready.length].includes(selectedLights().length)) { selected = null; }
+  refresh();
+}
+
+function describe(light) {
+  if (!usable(light)) { return { lost: 'Reconnecting', connecting: 'Connecting' }[light.status] || 'Not connected'; }
+  if (!light.look.power) { return 'Off'; }
+  return `${light.look.motion ? `${MOTIONS[light.look.motion].label}, ` : ''}${light.look.brightness}%`;
+}
+
+function lightRow(light) {
+  const name = make('span', { className: 'name' }, light.name);
+  const state = make('span', { className: 'state' });
+  const dots = '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="4" cy="10" r="1.800"/><circle cx="10" cy="10" r="1.800"/><circle cx="16" cy="10" r="1.800"/></svg>';
+  const more = make('button', {
+    id: `more-${light.id}`, className: 'more', type: 'button', innerHTML: dots, hidden: !hasBluetooth,
+    'aria-label': `Settings for ${light.name}`, 'aria-expanded': String(editing === light.id),
+    onclick: () => { editing = editing === light.id ? null : light.id; forgetting = null; tidyNames(); render(); },
+  });
+
+  const row = make('li', { className: 'light' });
+  if (usable(light)) {
+    const glow = make('div', { className: 'glow' });
+    const leds = make('span', { className: 'leds' });
+    const tape = make('span', { className: 'tape' }, leds);
+    const pick = make('button', { id: `pick-${light.id}`, className: 'pick', type: 'button', onclick: () => { tapLight(light); } },
+      name, state, tape);
+    row.append(glow, pick, more);
+    light.parts = { name, state, pick, glow, tape, leds };
+  } else {
+    const label = light.device && light.status === 'idle' ? 'Reconnect' : 'Connect';
+    const waiting = light.status !== 'idle';
+    row.append(make('div', { className: 'away' },
+      make('div', {}, name, make('br'), state),
+      make('button', { id: `connect-${light.id}`, className: 'solid', type: 'button', hidden: waiting, 'aria-label': `${label} ${light.name}`,
+        disabled: lights.some((other) => { return other.status === 'connecting'; }), onclick: () => { connect(light); } }, label),
+      more));
+    if (light.note) { row.append(make('p', { className: 'help', role: 'status' }, light.note)); }
+    light.parts = { name, state };
+  }
+  if (editing === light.id) { row.append(settingsFor(light)); }
+  return row;
+}
+
+function settingsFor(light) {
+  const nameBox = make('input', { id: `name-${light.id}`, type: 'text', value: light.name, maxLength: 30, autocomplete: 'off', oninput: () => {
+    light.name = nameBox.value;
+    light.parts.name.textContent = light.name;
+    remember();
+    renderTarget();
+  }, onkeydown: (event) => { if (event.key === 'Enter') { closeSettings(); } } });
+
+  const automatic = setFor(light.bluetoothName);
+  const sets = make('select', { id: `set-${light.id}`, onchange: () => {
+    light.commandSet = sets.value === automatic ? null : sets.value;
+    if (light.control) { flash(light); }
+    remember();
+    refresh();
+  } }, ...Object.keys(COMMAND_SETS).map((key) => {
+    return make('option', { value: key, selected: key === (light.commandSet || automatic) }, key === automatic ? `${key} (matches its name)` : key);
+  }));
+
+  const twins = lights.filter((other) => { return other !== light && other.control && light.control && other.bluetoothName === light.bluetoothName; });
+  return make('div', { className: 'settings' },
+    make('label', {}, 'Name', nameBox),
+    make('div', { className: 'actions' },
+      make('button', { id: `done-${light.id}`, className: 'solid', type: 'button', onclick: closeSettings }, 'Done'),
+      make('button', { id: `flash-${light.id}`, type: 'button', hidden: !light.control, onclick: () => { flash(light); } }, 'Flash'),
+      make('button', { id: `off-${light.id}`, type: 'button', hidden: !light.control, onclick: () => { disconnect(light); } }, 'Disconnect'),
+      make('button', { id: `forget-${light.id}`, type: 'button', onclick: () => { forget(light); } }, forgetting === light.id ? 'Tap again to forget' : 'Forget'),
+      ...twins.map((twin) => {
+        return make('button', { id: `swap-${light.id}-${twin.id}`, type: 'button', onclick: () => { swap(light, twin); } }, `Swap with ${twin.name}`);
+      })),
+    make('label', {}, `Command set for ${light.bluetoothName || 'this light'}`, sets),
+    make('p', { className: 'help' }, 'If this light connects but ignores you, try another command set.'));
+}
+
+function tidyNames() {
+  lights.forEach((light, i) => { light.name = light.name.trim() || `Light ${i + 1}`; });
+}
+
+function closeSettings() {
+  editing = null;
+  forgetting = null;
+  tidyNames();
+  remember();
   render();
 }
 
-function lookIcon(look) {
-  const colorOf = (part) => {
-    if (!part || part.power === false) { return 'var(--unlit)'; }
-    if (part.motion) { return 'url(#rainbow)'; }
-    return css(Array.isArray(part) ? toRgb(part[0], part[1]) : toRgb(part.hue, part.strength));
-  };
-  const icon = make('span');
-  icon.innerHTML = `<svg width="42" height="26" viewBox="0 0 42 26" aria-hidden="true">
-    <rect x="0" y="12" width="9" height="14" rx="2" style="fill:${colorOf(look.left)}"/>
-    <rect x="12" y="0" width="18" height="26" rx="5" style="fill:${colorOf(look.head)}"/>
-    <rect x="33" y="12" width="9" height="14" rx="2" style="fill:${colorOf(look.right)}"/></svg>`;
-  return icon.firstElementChild;
+function lookButton(look) {
+  const parts = look.colors ? look.colors.map(([hue, strength]) => { return { power: true, hue, strength }; }) : Object.values(look.lights);
+  const three = Array.from({ length: 3 }, (_, i) => { return parts[i % parts.length]; });
+  const icon = make('i', { 'aria-hidden': 'true' }, ...three.map((part) => {
+    const square = make('span');
+    if (part?.power) { square.style.background = part.motion ? 'linear-gradient(90deg, #f55, #5f8, #77f)' : css(toRgb(part.hue, part.strength)); }
+    return square;
+  }));
+  const isSaved = Boolean(look.lights);
+  return make('button', { className: 'look', type: 'button', disabled: removing && !isSaved, onclick: () => {
+    if (!removing) { applyLook(look); return; }
+    savedLooks = savedLooks.filter((other) => { return other !== look; });
+    remember();
+    render();
+  } }, icon, removing && isSaved ? `Remove ${look.name}` : look.name);
 }
 
 function renderLooks() {
   removing = removing && savedLooks.length > 0;
   $('remove-mode').hidden = savedLooks.length === 0;
   $('remove-mode').textContent = removing ? 'Done' : 'Remove a look';
-
-  const builtIn = LOOKS.map((look) => {
-    return make('button', { className: 'look', type: 'button', disabled: removing, onclick: () => { applyLook(look); } },
-      lookIcon(look), make('span', {}, look.name));
-  });
-  const saved = savedLooks.map((look, i) => {
-    const label = make('span', {}, look.name);
-    if (removing) { label.append(make('small', {}, 'Tap to remove')); }
-    const onclick = () => {
-      if (!removing) { applyLook(look); return; }
-      savedLooks.splice(i, 1);
-      remember();
-      render();
-    };
-    return make('button', { className: 'look', type: 'button', onclick }, lookIcon(look), label);
-  });
-  const add = make('button', { className: 'look wide', type: 'button', id: 'add-look', hidden: removing || !$('name-look').hidden, onclick: startNaming }, 'Save this look');
-  refill($('looks'), [...builtIn, ...saved, add]);
+  $('save-look').hidden = removing || !$('name-look').hidden;
+  $('looks').replaceChildren(...[...savedLooks, ...LOOKS].map(lookButton));
 }
 
-function startNaming() {
-  $('name-look').hidden = false;
+function nameLook(open) {
+  $('name-look').hidden = !open;
   $('look-name').value = '';
   renderLooks();
-  $('look-name').focus();
+  if (open) { $('look-name').focus(); }
 }
 
-function stopNaming() {
-  $('name-look').hidden = true;
-  renderLooks();
+function listNames(chosen) {
+  const names = chosen.map((light) => { return light.name || 'this light'; });
+  return names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
-function renderConnections() {
-  const waiting = ALL.filter((piece) => { return piece.status !== 'ready'; });
-  const busy = ALL.some((piece) => { return piece.status === 'connecting'; });
-  $('connect').hidden = !hasBluetooth || waiting.length === 0;
-  $('connect-title').textContent = waiting.length === 3 ? 'Connect your lights' : 'Still to connect';
-
-  refill($('connect-rows'), waiting.map((piece) => {
-    const label = { connecting: 'Connecting…', lost: 'Reconnecting…' }[piece.status] || (piece.device ? 'Reconnect' : 'Connect');
-    const button = make('button', { className: 'solid', id: `connect-${piece.id}`, type: 'button', disabled: busy || piece.status === 'lost', onclick: () => { connect(piece); } }, label);
-    button.setAttribute('aria-label', `${label} ${piece.name.toLowerCase()}`);
-    const item = make('li', {}, make('div', { className: 'row' }, make('span', {}, piece.name), button));
-    if (piece.note) {
-      const note = make('p', { className: 'help' }, `${piece.note} `);
-      note.setAttribute('role', 'status');
-      note.append(make('button', { className: 'quiet', type: 'button', disabled: busy, onclick: () => { connect(piece, true); } }, 'Show every Bluetooth device'));
-      item.append(note);
-    }
-    return item;
-  }));
-
-  const ready = hasBluetooth ? ALL.filter(usable) : [];
-  $('connections').hidden = ready.length === 0;
-  $('swap').hidden = !pieces.left.control && !pieces.right.control;
-  $('swap').disabled = [pieces.left, pieces.right].some((piece) => { return ['connecting', 'lost'].includes(piece.status); });
-  refill($('connection-rows'), ready.map((piece) => {
-    const automatic = setFor(piece);
-    const choices = Object.keys(COMMAND_SETS).map((key) => {
-      return make('option', { value: key, selected: key === (piece.commandSet || automatic) }, key === automatic ? `${key} (matches its name)` : key);
-    });
-    const pickSet = make('select', { id: `set-${piece.id}`, onchange: () => {
-      piece.commandSet = pickSet.value === automatic ? null : pickSet.value;
-      flash(piece);
-      remember();
-    } }, ...choices);
-    return make('li', {},
-      make('div', { className: 'row' },
-        make('div', {}, piece.name, make('div', { className: 'device' }, (piece.device.name || 'No name').trim())),
-        make('div', { className: 'row-actions' },
-          make('button', { id: `flash-${piece.id}`, type: 'button', onclick: () => { flash(piece); } }, 'Flash'),
-          make('button', { type: 'button', onclick: () => { disconnect(piece); } }, 'Disconnect'))),
-      make('label', { className: 'pick-set' }, 'Command set', pickSet));
-  }));
-}
-
-function describe(piece) {
-  if (!usable(piece)) { return { lost: 'Reconnecting', connecting: 'Connecting' }[piece.status] || 'Not connected'; }
-  if (!piece.look.power) { return 'Off'; }
-  return `${piece.look.motion ? `${MOTIONS[piece.look.motion].label}, ` : ''}${piece.look.brightness}%`;
-}
-
-function targetSentence(chosen) {
-  return {
-    'left head right': 'Changing all three. Tap one to change it alone.',
-    'left right': 'Changing both nightstands',
-    'left head': 'Changing the headboard and left nightstand',
-    'head right': 'Changing the headboard and right nightstand',
-    'left': 'Changing the left nightstand',
-    'head': 'Changing the headboard',
-    'right': 'Changing the right nightstand',
-  }[chosen.map((piece) => { return piece.id; }).join(' ')];
+function renderTarget() {
+  const ready = lights.filter(usable);
+  const chosen = selectedLights();
+  const everything = chosen.length === ready.length;
+  if (chosen.length === 0) { return; }
+  let text = `Changing ${chosen.length} of ${ready.length} lights.`;
+  if (everything && ready.length > 1) { text = `Changing ${ready.length === 2 ? 'both' : `all ${ready.length}`} lights. Tap one to change it alone.`; }
+  else if (chosen.length <= 3) { text = `Changing ${listNames(chosen)}.${everything ? '' : ' Tap others to add them.'}`; }
+  $('target-text').textContent = text;
+  $('change-all').hidden = everything;
+  $('power').textContent = chosen.some((light) => { return light.look.power; }) ? 'Turn off' : 'Turn on';
 }
 
 function renderControls() {
-  const ready = ALL.filter(usable);
-  const chosen = selectedPieces();
-  $('controls').hidden = ready.length === 0;
-  if (chosen.length === 0) { return; }
-
-  for (const button of $('pieces').children) {
-    const piece = pieces[button.dataset.piece];
-    button.disabled = !usable(piece);
-    button.setAttribute('aria-pressed', String(chosen.includes(piece)));
-    button.querySelector('span').textContent = describe(piece);
+  for (const light of lights) {
+    light.parts.state.textContent = describe(light);
+    if (light.parts.pick) { light.parts.pick.setAttribute('aria-pressed', String(selectedLights().includes(light))); }
   }
-  $('target-text').textContent = targetSentence(chosen);
-  $('change-all').hidden = chosen.length === ready.length;
-  $('power').textContent = chosen.some((piece) => { return piece.look.power; }) ? 'Turn off' : 'Turn on';
+  const chosen = selectedLights();
+  $('controls').hidden = chosen.length === 0;
+  if (chosen.length === 0) { return; }
+  renderTarget();
 
   const { hue, strength, brightness, speed } = chosen[0].look;
   $('puck').style.left = `${(hue / 360) * 100}%`;
@@ -1125,15 +1139,15 @@ function renderControls() {
     $(`${id}-value`).textContent = `${value}%`;
   }
 
-  const motions = new Set(chosen.map((piece) => { return piece.look.motion; }));
+  const motions = new Set(chosen.map((light) => { return light.look.motion; }));
   const motion = motions.size === 1 ? [...motions][0] : undefined;
   for (const button of $('motions').children) {
     button.setAttribute('aria-pressed', String(motion !== undefined && (button.dataset.motion || null) === motion));
   }
-  $('speed-row').hidden = !chosen.some((piece) => { return piece.look.motion; });
-  const nightstand = chosen.some((piece) => { return piece.id !== 'head'; });
-  $('motion-help').hidden = !nightstand || !['wave', 'chase'].includes(motion);
-  $('motion-help').textContent = `The nightstands show one color at a time, so they ${motion === 'wave' ? 'fade' : 'jump'} instead.`;
+  $('speed-row').hidden = !chosen.some((light) => { return light.look.motion; });
+  const singles = chosen.filter((light) => { return commandSetOf(light).family === 'ELK'; });
+  $('motion-help').hidden = singles.length === 0 || !['wave', 'chase'].includes(motion);
+  $('motion-help').textContent = `Lights that show one color at a time ${motion === 'wave' ? 'fade' : 'jump'} instead.`;
 }
 
 // Colors and sliders only, so it is quick enough to run while you drag.
@@ -1144,7 +1158,10 @@ function refresh() {
 }
 
 function render() {
-  renderConnections();
+  if (selected && selectedLights().length === 0) { selected = null; }
+  $('add').hidden = !hasBluetooth || lights.length === 0;
+  $('empty').hidden = lights.length > 0;
+  refill($('lights'), lights.map(lightRow));
   renderLooks();
   refresh();
 }
@@ -1168,36 +1185,30 @@ $('field').addEventListener('keydown', (event) => {
   const step = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, 0.05], ArrowDown: [0, -0.05] }[event.key];
   if (!step) { return; }
   event.preventDefault();
-  const { hue, strength } = selectedPieces()[0].look;
+  const { hue, strength } = selectedLights()[0].look;
   change({ hue: (hue + step[0] + 360) % 360, strength: Number(clamp(strength + step[1], 0, 1).toFixed(2)) });
 });
 
+$('add').addEventListener('click', () => { addLight(); });
+$('add-first').addEventListener('click', () => { addLight(); });
 $('brightness').addEventListener('input', (event) => { change({ brightness: Number(event.target.value) }); });
 $('speed').addEventListener('input', (event) => { change({ speed: Number(event.target.value) }); });
 $('power').addEventListener('click', () => {
-  change({ power: !selectedPieces().some((piece) => { return piece.look.power; }) });
+  change({ power: !selectedLights().some((light) => { return light.look.power; }) });
 });
-$('change-all').addEventListener('click', () => { selected = new Set(Object.keys(pieces)); render(); });
-$('swap').addEventListener('click', swapSides);
-$('remove-mode').addEventListener('click', () => { removing = !removing; stopNaming(); });
-$('cancel-name').addEventListener('click', stopNaming);
+$('change-all').addEventListener('click', () => { selected = null; refresh(); });
+$('remove-mode').addEventListener('click', () => { removing = !removing; nameLook(false); });
+$('save-look').addEventListener('click', () => { nameLook(true); });
+$('cancel-name').addEventListener('click', () => { nameLook(false); });
 $('name-look').addEventListener('submit', (event) => {
   event.preventDefault();
-  const look = { name: $('look-name').value.trim() || 'My look' };
-  for (const piece of ALL) { look[piece.id] = { ...piece.look }; }
+  const look = { name: $('look-name').value.trim() || 'My look', lights: {} };
+  for (const light of selectedLights()) { look.lights[light.id] = { ...light.look }; }
   savedLooks.push(look);
   remember();
-  stopNaming();
+  nameLook(false);
 });
 
-for (const shape of document.querySelectorAll('.piece')) {
-  shape.addEventListener('click', () => { tapPiece(shape.dataset.piece); });
-}
-$('pieces').append(...ALL.map((piece) => {
-  const button = make('button', { type: 'button', onclick: () => { tapPiece(piece.id); } }, make('b', {}, piece.short), make('span'));
-  button.dataset.piece = piece.id;
-  return button;
-}));
 $('motions').append(...[['', { label: 'Still' }], ...Object.entries(MOTIONS)].map(([key, { label }]) => {
   const button = make('button', { type: 'button', onclick: () => { change({ motion: key || null }); } }, label);
   button.dataset.motion = key;
@@ -1205,10 +1216,9 @@ $('motions').append(...[['', { label: 'Still' }], ...Object.entries(MOTIONS)].ma
 }));
 
 if (!hasBluetooth) {
-  $('notice').hidden = false;
-  $('notice').textContent = window.isSecureContext
-    ? `This browser can’t use Bluetooth, so nothing here reaches your lights yet. Open this page in ${isApple ? 'Bluefy, a free browser that can' : 'Chrome or Edge'}. Until then, you can try the controls on the drawing.`
-    : 'Bluetooth only works from an https address, and this page was opened over http. Until then, you can try the controls on the drawing.';
+  say(window.isSecureContext
+    ? `This browser can’t use Bluetooth, so it can’t reach your lights. Open this page in ${isApple ? 'Bluefy, a free browser that can' : 'Chrome or Edge'}. These three are samples, so you can try the controls.`
+    : 'Bluetooth only works from an https address, and this page was opened over http. These three are samples, so you can try the controls.');
 }
 
 recall();
