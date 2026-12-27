@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1c1e29">
-<title>LED remote</title>
+<title>ELK BLE remote</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231c1e29'/%3E%3Cpath d='M9 24V13a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v11' fill='none' stroke='%23ffa04d' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
   /* The page itself stays unlit. Any color you see comes from the lights. */
@@ -187,7 +187,7 @@
 <div class="app">
 
   <header class="room">
-    <h1>LED remote</h1>
+    <h1>ELK BLE remote</h1>
     <svg class="scene" viewBox="0 0 390 293" aria-hidden="true">
       <defs>
         <linearGradient id="rainbow"><stop stop-color="#f55"/><stop offset=".5" stop-color="#5f8"/><stop offset="1" stop-color="#77f"/></linearGradient>
@@ -818,7 +818,7 @@ function remember() {
     const kept = {};
     for (const { id, look, deviceId, commandSet } of ALL) { kept[id] = { look, deviceId, commandSet }; }
     try {
-      localStorage.setItem('led-remote', JSON.stringify({ pieces: kept, savedLooks }));
+      localStorage.setItem('elk-ble-remote', JSON.stringify({ pieces: kept, savedLooks }));
     } catch (error) {
       console.warn('This browser won’t save settings:', error);
     }
@@ -827,7 +827,7 @@ function remember() {
 
 function recall() {
   try {
-    const kept = JSON.parse(localStorage.getItem('led-remote')) || {};
+    const kept = JSON.parse(localStorage.getItem('elk-ble-remote')) || {};
     savedLooks = kept.savedLooks || [];
     for (const piece of ALL) {
       const { look, deviceId = null, commandSet = null } = (kept.pieces || {})[piece.id] || {};
