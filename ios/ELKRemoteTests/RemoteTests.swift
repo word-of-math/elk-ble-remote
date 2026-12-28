@@ -43,6 +43,11 @@ struct RemoteTests {
     @Test func addingALightMakesItBlinkAndKeepsItsName() async {
         let remote = Remote(radio: radio, storage: storage)
         #expect(remote.bluetooth == .starting, "Nothing should ask for Bluetooth before you add a light")
+        Task {
+            await eventually("it says hello") { !melk.log.isEmpty }
+            #expect(remote.adding == .connecting(melk.id))
+            #expect(remote.found.contains { $0.id == melk.id }, "Its row stays until it has blinked")
+        }
         await add(melk, named: "  Headboard ", to: remote)
         #expect(remote.lights.map(\.name) == ["Headboard"])
         await eventually("it lights up") { melk.isOn && melk.color != nil }

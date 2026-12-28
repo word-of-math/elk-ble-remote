@@ -4,7 +4,7 @@ A native remote for LED lights that use the ELK Bluetooth protocol: the ones mad
 
 ## Get the app file
 
-Every change is tested and built on GitHub's Macs. The newest build is on the draft release called **iPhone app** (Releases, visible only to people with access to this repository). `ELKRemote.ipa` isn't signed, so an iPhone won't take it as it is. Something has to sign it with an Apple Account first:
+Every change is tested and built on GitHub's Macs. The newest build that passed is on the draft release called **iPhone app** (Releases, visible only to people with access to this repository). `ELKRemote.ipa` isn't signed, so an iPhone won't take it as it is. Something has to sign it with an Apple Account first:
 
 - **Free Apple Account, from Windows or a Mac:** install it with [Sideloadly](https://sideloadly.io). Apple lets apps signed this way run for 7 days, and Sideloadly can renew them by itself while the computer and iPhone are on the same Wi-Fi.
 - **Apple Developer Program (paid, yearly):** sign it with your team and share it through TestFlight.

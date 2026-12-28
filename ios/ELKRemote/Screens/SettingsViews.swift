@@ -39,6 +39,7 @@ struct LightSettingsView: View {
                 }
                 Section {
                     Button("Forget this light", systemImage: "trash", role: .destructive) { isForgetting = true }
+                        .tint(.red)
                         .confirmationDialog("Forget \(light.name)?", isPresented: $isForgetting, titleVisibility: .visible) {
                             Button("Forget", role: .destructive) {
                                 dismiss()
@@ -74,6 +75,9 @@ struct AppSettingsView: View {
                 } footer: {
                     Text("Your lights answer right away when you come back. If someone else controls them too, turn this off, because each light only takes one phone at a time.")
                 }
+                Section {
+                    LabeledContent("Version", value: version)
+                }
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
@@ -81,6 +85,10 @@ struct AppSettingsView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
         }
-        .presentationDetents([.medium, .large])
+    }
+
+    private var version: String {
+        let info = Bundle.main.infoDictionary
+        return "\(info?["CFBundleShortVersionString"] ?? "?") (\(info?["CFBundleVersion"] ?? "?"))"
     }
 }

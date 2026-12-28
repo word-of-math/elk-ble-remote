@@ -9,7 +9,7 @@ struct RemoteView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if remote.lights.isEmpty { noLights } else { lightsAndControls }
+                if remote.lights.isEmpty { FirstLightView() } else { lightsAndControls }
             }
             .background { WallView(lights: remote.readyLights) }
             .navigationTitle("ELK Remote")
@@ -32,19 +32,6 @@ struct RemoteView: View {
         Binding { remote.adding != nil } set: { if !$0 { remote.stopAdding() } }
     }
 
-    private var noLights: some View {
-        ContentUnavailableView {
-            Label("Add your first light", systemImage: "light.strip.2")
-        } description: {
-            Text("This works with LED lights made for Lotus Lantern, Magic Lantern and other ELK apps.")
-        } actions: {
-            Button { remote.startAdding() } label: { Text("Add a light").foregroundStyle(.black) }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
     private var lightsAndControls: some View {
         ScrollView {
             VStack(spacing: 24) {
@@ -64,6 +51,42 @@ struct RemoteView: View {
             .padding(.vertical, 16)
         }
         .scrollClipDisabled()
+    }
+}
+
+/// What you see before you've added anything.
+private struct FirstLightView: View {
+    @Environment(Remote.self) private var remote
+    private let demo = LightLook(brightness: 80, motion: .wave, speed: 20)
+
+    var body: some View {
+        // It only scrolls when large text needs the room.
+        ViewThatFits(in: .vertical) {
+            content
+            ScrollView { content }
+        }
+    }
+
+    private var content: some View {
+        VStack(spacing: 16) {
+            StripView(look: demo, showsOneColor: false)
+                .background {
+                    GlowView(look: demo, showsOneColor: false).padding(.horizontal, -32).padding(.vertical, -70)
+                }
+                .padding(.bottom, 32)
+            Text("Add your first light")
+                .font(.title2.bold())
+            Text("This works with LED lights made for Lotus Lantern, Magic Lantern and other ELK apps.")
+                .foregroundStyle(.white.opacity(0.72))
+            Button { remote.startAdding() } label: { Text("Add a light").foregroundStyle(.black) }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
+                .controlSize(.large)
+                .padding(.top, 8)
+        }
+        .multilineTextAlignment(.center)
+        .padding(32)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
