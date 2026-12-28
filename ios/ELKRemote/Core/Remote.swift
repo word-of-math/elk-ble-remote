@@ -305,10 +305,11 @@ extension Remote: LightRadioDelegate {
             lights.append(light)
             Task {
                 await light.welcome(blinking: true)
+                // Saved before you name it, so it's yours whatever happens next.
+                saveNow()
                 // Until it has blinked, its row stays in the list with a spinner.
                 found.removeAll { $0.id == id }
                 if adding == .connecting(id) { adding = .naming(id) }
-                save()
             }
         } else if let light = lights.first(where: { $0.id == id }) {
             Task { await light.welcome(blinking: false) }

@@ -48,7 +48,13 @@ struct RemoteTests {
             #expect(remote.adding == .connecting(melk.id))
             #expect(remote.found.contains { $0.id == melk.id }, "Its row stays until it has blinked")
         }
-        await add(melk, named: "  Headboard ", to: remote)
+        remote.startAdding()
+        await eventually("it shows up") { remote.found.contains { $0.id == melk.id } }
+        remote.add(remote.found.first { $0.id == melk.id }!)
+        await eventually("it asks for a name") { remote.adding == .naming(melk.id) }
+        #expect(storage.load().lights.map(\.id) == [melk.id], "It's saved before it has a name")
+        remote.rename(remote.lights[0], to: "  Headboard ")
+        remote.keepLooking()
         #expect(remote.lights.map(\.name) == ["Headboard"])
         await eventually("it lights up") { melk.isOn && melk.color != nil }
         #expect(Array(melk.log.prefix(2)) == [[0x7e, 0x07, 0x83], [0x7e, 0x04, 0x04]], "The hello comes first")

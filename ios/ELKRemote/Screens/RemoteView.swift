@@ -60,10 +60,12 @@ private struct FirstLightView: View {
     private let demo = LightLook(brightness: 80, motion: .wave, speed: 20)
 
     var body: some View {
-        // It only scrolls when large text needs the room.
-        ViewThatFits(in: .vertical) {
-            content
-            ScrollView { content }
+        // Centered, and it only scrolls when large text needs the room.
+        GeometryReader { proxy in
+            ScrollView {
+                content.frame(maxWidth: .infinity, minHeight: proxy.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
         }
     }
 
@@ -86,7 +88,6 @@ private struct FirstLightView: View {
         }
         .multilineTextAlignment(.center)
         .padding(32)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

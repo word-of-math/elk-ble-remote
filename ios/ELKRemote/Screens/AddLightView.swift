@@ -131,7 +131,11 @@ struct NameLightView: View {
         .toolbar {
             ToolbarItem(placement: .confirmationAction) { Button("Save", action: save) }
         }
-        .onAppear { isTyping = true }
+        .task {
+            // Opening the keyboard is a lot of work, so it waits until this screen has slid in.
+            try? await Task.sleep(for: .milliseconds(600))
+            isTyping = true
+        }
         .sensoryFeedback(.success, trigger: isTyping) { _, isTyping in isTyping }
     }
 

@@ -48,7 +48,10 @@ final class ScreensTests: XCTestCase {
         find(app.buttons["Left nightstand, 18%"])
         picture("05 movie")
 
-        app.sliders["Brightness"].adjust(toNormalizedSliderPosition: 0.8)
+        // A slow Mac can let go of the slider early, so give it a few tries.
+        for _ in 0..<4 where brightness(of: "Headboard") <= 60 {
+            app.sliders["Brightness"].adjust(toNormalizedSliderPosition: 0.8)
+        }
         XCTAssertGreaterThan(brightness(of: "Headboard"), 60)
         XCTAssertEqual(brightness(of: "Headboard"), brightness(of: "Left nightstand"))
 
