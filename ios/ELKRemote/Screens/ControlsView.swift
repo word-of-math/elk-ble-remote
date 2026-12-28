@@ -7,20 +7,13 @@ struct ControlsView: View {
     var body: some View {
         // The controls show the first picked light, and change all of them.
         if let first = remote.pickedLights.first {
-            VStack(spacing: 28) {
+            VStack(spacing: 24) {
                 PickedLightsRow()
                 LooksRow()
-                color(first.look)
+                ColorField(hue: first.look.hue, strength: first.look.strength) { remote.setColor(hue: $0, strength: $1) }
                 percent("Brightness", value: first.look.brightness, tint: first.look.color, change: remote.setBrightness)
                 motion(first.look)
             }
-        }
-    }
-
-    private func color(_ look: LightLook) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Color").font(.headline).accessibilityHidden(true)
-            ColorField(hue: look.hue, strength: look.strength) { remote.setColor(hue: $0, strength: $1) }
         }
     }
 
@@ -78,7 +71,7 @@ private struct PickedLightsRow: View {
                 Text(sentence)
                 if !remote.isChangingAll {
                     Button("Change all") { remote.pickAll() }
-                        .font(.body.weight(.semibold))
+                        .buttonStyle(.text)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -117,6 +110,7 @@ private struct LooksRow: View {
                 Text("Looks").font(.headline)
                 Spacer()
                 Button("Save this look") { name = ""; isNaming = true }
+                    .buttonStyle(.text)
             }
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
@@ -148,6 +142,23 @@ private struct LooksRow: View {
             Text("Touch and hold a saved look to remove it.")
         }
     }
+}
+
+/// A button that's only text, with room for your finger around it that doesn't push anything away.
+private struct TextButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .fontWeight(.medium)
+            .foregroundStyle(.tint)
+            .opacity(configuration.isPressed ? 0.5 : 1)
+            .padding(12)
+            .contentShape(.rect)
+            .padding(-12)
+    }
+}
+
+private extension ButtonStyle where Self == TextButtonStyle {
+    static var text: Self { TextButtonStyle() }
 }
 
 /// Three LEDs in the look's colors.

@@ -47,7 +47,7 @@ struct RemoteView: View {
 
     private var lightsAndControls: some View {
         ScrollView {
-            VStack(spacing: 28) {
+            VStack(spacing: 24) {
                 if let problem = remote.bluetooth.problem {
                     BluetoothNotice(text: problem)
                         .padding(16)

@@ -1,13 +1,34 @@
 #if DEBUG
 import Foundation
 
+extension Remote {
+    /// What the app runs with when it's started with `-simulatedLights`. More arguments set the scene:
+    ///
+    ///     -added          three lights are already added
+    ///     -oneAway        the last of them is out of reach
+    ///     -bluetoothOff   Bluetooth is off
+    static func simulated(_ arguments: [String]) -> Remote {
+        let radio = SimulatedRadio()
+        radio.isOff = arguments.contains("-bluetoothOff")
+        radio.lights[2].isInReach = !arguments.contains("-oneAway")
+        let storage = Storage(file: .temporaryDirectory.appending(path: "simulated-\(UUID()).json"))
+        if arguments.contains("-added") {
+            storage.save(SavedState(lights: zip(radio.lights, ["Headboard", "Left nightstand", "Right nightstand"]).map {
+                SavedState.SavedLight(id: $0.id, name: $1, bluetoothName: $0.name)
+            }))
+        }
+        return Remote(radio: radio, storage: storage)
+    }
+}
+
 /// Pretend lights, for tests and for the iPhone simulator. They only react to the exact bytes that
-/// real ones are documented to take. Start the app with `-simulatedLights` to use them.
+/// real ones are documented to take.
 @MainActor
 final class SimulatedRadio: LightRadio {
     weak var delegate: (any LightRadioDelegate)?
 
     let lights: [SimulatedLight]
+    var isOff = false
     private var wanted: Set<UUID> = []
     private var scan: Task<Void, Never>?
 
@@ -18,7 +39,7 @@ final class SimulatedRadio: LightRadio {
     subscript(id: UUID) -> SimulatedLight { lights.first { $0.id == id }! }
 
     func start() {
-        Task { delegate?.radioDidChange(to: .ready) }
+        Task { delegate?.radioDidChange(to: isOff ? .off : .ready) }
     }
 
     func startScanning() {

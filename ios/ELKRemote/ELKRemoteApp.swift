@@ -9,7 +9,6 @@ struct ELKRemoteApp: App {
         WindowGroup {
             RemoteView()
                 .environment(remote)
-                .fontDesign(.rounded)
                 // You'll mostly use this at night, so it stays dark.
                 .preferredColorScheme(.dark)
         }
@@ -24,10 +23,8 @@ struct ELKRemoteApp: App {
 
     private static func makeRemote() -> Remote {
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-simulatedLights") {
-            let file = URL.temporaryDirectory.appending(path: "simulated-\(UUID()).json")
-            return Remote(radio: SimulatedRadio(), storage: Storage(file: file))
-        }
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-simulatedLights") { return .simulated(arguments) }
         #endif
         return Remote(radio: BluetoothRadio(), storage: .standard)
     }

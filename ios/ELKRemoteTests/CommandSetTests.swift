@@ -86,5 +86,6 @@ struct CommandSetTests {
         #expect(RGB(hue: 30, strength: 0.45) == RGB(red: 255, green: 198, blue: 140))
         #expect(RGB.name(hue: 20, strength: 1) == "Orange")
         #expect(RGB.name(hue: 230, strength: 0.4) == "Pale blue")
+        #expect(RGB.name(hue: 197, strength: 0.9) == "Sky blue")
     }
 }

@@ -96,6 +96,6 @@ struct RGB: Equatable, Hashable, Sendable {
         if strength < 0.15 { return "White" }
         let names = ["red", "orange", "yellow", "lime", "green", "mint", "cyan", "sky blue", "blue", "violet", "magenta", "pink"]
         let name = names[Int((hue / 30).rounded()) % 12]
-        return strength < 0.6 ? "Pale \(name)" : name.capitalized(with: nil)
+        return strength < 0.6 ? "Pale \(name)" : name.prefix(1).uppercased() + name.dropFirst()
     }
 }

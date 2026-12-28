@@ -17,18 +17,51 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  PROJECT: -project ios/ELKRemote.xcodeproj -scheme ELKRemote -derivedDataPath build
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+# Both jobs run on Intel Macs. GitHub often runs short of its Apple silicon Macs (macos-26), and then
+# drops a job after 15 minutes in line.
 jobs:
-  build:
-    name: Test and pack
-    # GitHub runs short of its Apple silicon Macs at times, and then drops the job after 15 minutes.
+  pack:
+    name: Pack the app
     runs-on: macos-26-intel
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
 
-      - name: Pick a simulator
+      - name: Build for iPhone
         run: |
           xcodebuild -version
+          xcodebuild build $PROJECT -configuration Release -destination "generic/platform=iOS" \
+            CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" > build.log 2>&1 || failed=1
+          grep -E "(error|warning): |^\*\* " build.log | sort -u || true
+          if [ -n "$failed" ]; then tail -n 30 build.log; exit 1; fi
+
+      - name: Pack it
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/ELKRemote.app Payload/
+          zip -qry ELKRemote.ipa Payload
+          ls -l ELKRemote.ipa
+
+      - name: Put it on the draft release
+        run: |
+          gh release view iphone-app > /dev/null 2>&1 || gh release create iphone-app --draft --title "iPhone app" \
+            --notes "The newest build of the iPhone app, made by the “iPhone app” workflow. ios/README.md says how to install it."
+          gh release upload iphone-app ELKRemote.ipa --clobber
+
+  test:
+    name: Test it
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build for the simulator
+        run: |
           python3 - <<'PY' >> "$GITHUB_ENV"
           import json, re, subprocess
           runtimes = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "--json"]))["devices"]
@@ -41,58 +74,36 @@ jobs:
           print(f"PHONE={udid}")
           print(f"PHONE_NAME={name}, iOS {version[0]}.{version[1]}")
           PY
+          xcodebuild build-for-testing $PROJECT -destination "generic/platform=iOS Simulator" > build.log 2>&1 || failed=1
+          grep -E "(error|warning): |^\*\* " build.log | sort -u || true
+          if [ -n "$failed" ]; then tail -n 30 build.log; exit 1; fi
 
-      - name: Build for the simulator
+      - name: Start the simulator
         run: |
           echo "$PHONE_NAME"
           xcrun simctl boot "$PHONE"
-          xcodebuild build-for-testing -project ios/ELKRemote.xcodeproj -scheme ELKRemote \
-            -destination "id=$PHONE" -derivedDataPath build > build.log 2>&1 || failed=1
-          grep -E "(error|warning): |^\*\* " build.log | sort -u || true
-          if [ -n "$failed" ]; then tail -n 40 build.log; exit 1; fi
-
-      - name: Test
-        run: |
-          xcrun simctl bootstatus "$PHONE" -b > /dev/null
+          xcrun simctl bootstatus "$PHONE" -b | tail -n 3
           xcrun simctl status_bar "$PHONE" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4
-          xcodebuild test-without-building -project ios/ELKRemote.xcodeproj -scheme ELKRemote \
-            -destination "id=$PHONE" -derivedDataPath build -parallel-testing-enabled NO \
-            -resultBundlePath Results.xcresult > test.log 2>&1 || failed=1
-          grep -E "✘|✔ Test run|◇ Test run|error: |Test Case .*(passed|failed)|^\*\* |recorded an issue|↳" test.log || true
-          exit ${failed:-0}
 
-      - name: Build for iPhone
+      - name: Test the core
+        run: |
+          xcodebuild test-without-building $PROJECT -destination "id=$PHONE" -parallel-testing-enabled NO \
+            -only-testing:ELKRemoteTests > core.log 2>&1 || failed=1
+          grep -E "✘|✔|error: |^\*\* |recorded an issue|↳" core.log || true
+          if [ -n "$failed" ]; then tail -n 30 core.log; exit 1; fi
+
+      - name: Test the screens
         if: success() || failure()
         run: |
-          xcodebuild build -project ios/ELKRemote.xcodeproj -scheme ELKRemote -configuration Release \
-            -destination "generic/platform=iOS" -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" > package.log 2>&1 || failed=1
-          grep -E "(error|warning): |^\*\* " package.log | sort -u || true
-          if [ -n "$failed" ]; then exit 1; fi
-          mkdir Payload
-          cp -R build/Build/Products/Release-iphoneos/ELKRemote.app Payload/
-          zip -qry ELKRemote.ipa Payload
-          ls -l ELKRemote.ipa
+          xcodebuild test-without-building $PROJECT -destination "id=$PHONE" -parallel-testing-enabled NO \
+            -only-testing:ELKRemoteUITests -resultBundlePath Results.xcresult > screens.log 2>&1 || failed=1
+          grep -E "error: |Test Case .*(passed|failed)|^\*\* " screens.log || true
+          if [ -n "$failed" ]; then tail -n 30 screens.log; exit 1; fi
 
-      - name: Put the app and its pictures on the draft release
+      - name: Put the pictures on the draft release
         if: success() || failure()
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          files=()
-          if [ -f ELKRemote.ipa ]; then files+=(ELKRemote.ipa); fi
           if [ -d Results.xcresult ] && xcrun xcresulttool export attachments --path Results.xcresult --output-path pictures > /dev/null; then
-            zip -qr pictures.zip pictures && files+=(pictures.zip)
+            zip -qr pictures.zip pictures
+            gh release view iphone-app > /dev/null 2>&1 && gh release upload iphone-app pictures.zip --clobber
           fi
-          gh release view iphone-app > /dev/null 2>&1 || gh release create iphone-app --draft --title "iPhone app" \
-            --notes "The newest build of the iPhone app, made by the “iPhone app” workflow. ios/README.md says how to install it."
-          if [ ${#files[@]} -gt 0 ]; then gh release upload iphone-app "${files[@]}" --clobber; fi
-
-  # Temporary: finds out which of GitHub's Macs are free right now.
-  free:
-    strategy:
-      fail-fast: false
-      matrix: { os: [macos-26, macos-15-intel] }
-    runs-on: ${{ matrix.os }}
-    steps:
-      - run: sw_vers; xcodebuild -version; ls -d /Applications/Xcode*.app

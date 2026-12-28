@@ -6,7 +6,7 @@ struct ColorField: View {
     let strength: Double
     let pick: @MainActor (_ hue: Double, _ strength: Double) -> Void
 
-    private let height = 170.0
+    private let height = 150.0
     private let rainbow = (0...6).map { Color(RGB(hue: Double($0) * 60, strength: 1)) }
 
     var body: some View {

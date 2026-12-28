@@ -21,7 +21,7 @@ With a Mac you can also open `ELKRemote.xcodeproj`, pick your team under Signing
 | `ELKRemoteTests` | Every message checked against a reference table, and the whole app run with pretend lights. |
 | `ELKRemoteUITests` | Taps through every screen, takes pictures, and runs Apple's accessibility check. |
 
-The iPhone simulator has no Bluetooth. Start the app with `-simulatedLights` there to get pretend lights.
+The iPhone simulator has no Bluetooth. Start the app with `-simulatedLights` there to get pretend lights, and add `-added` to have three of them set up already.
 
 ## Adding a model
 
