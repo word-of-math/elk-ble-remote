@@ -90,7 +90,7 @@ final class ScreensTests: XCTestCase {
         picture("09 saved look")
         app.buttons["Date night"].press(forDuration: 1.5)
         find(app.buttons["Remove Date night"]).tap()
-        XCTAssertTrue(app.buttons["Date night"].waitForNonExistence(withTimeout: 20))
+        XCTAssertTrue(app.buttons["Date night"].waitForNonExistence(timeout: 20))
     }
 
     func testSettings() {

@@ -25,6 +25,16 @@ final class BluetoothRadio: NSObject, LightRadio {
         guard let central, central.state == .poweredOn else { return }
         // Lights don't always announce their service, so look at every device and go by its name.
         central.scanForPeripherals(withServices: nil, options: [CBCentralManagerScanOptionAllowDuplicatesKey: true])
+        // A light that another app on this iPhone is using doesn't show up in a scan.
+        for peripheral in central.retrieveConnectedPeripherals(withServices: [Self.service]) {
+            found(peripheral, name: peripheral.name, signal: nil)
+        }
+    }
+
+    private func found(_ peripheral: CBPeripheral, name: String?, signal: Int?) {
+        guard let name = name?.trimmingCharacters(in: .whitespaces), !name.isEmpty else { return }
+        if peripherals[peripheral.identifier] == nil { peripherals[peripheral.identifier] = peripheral }
+        delegate?.radioDidFind(FoundLight(id: peripheral.identifier, name: name, signal: signal))
     }
 
     func stopScanning() {
@@ -87,11 +97,9 @@ extension BluetoothRadio: @preconcurrency CBCentralManagerDelegate {
         _ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
         advertisementData: [String: Any], rssi: NSNumber
     ) {
-        let name = advertisementData[CBAdvertisementDataLocalNameKey] as? String ?? peripheral.name ?? ""
-        // 127 means iOS couldn't measure the signal.
-        guard !name.isEmpty, rssi.intValue != 127 else { return }
-        if peripherals[peripheral.identifier] == nil { peripherals[peripheral.identifier] = peripheral }
-        delegate?.radioDidFind(FoundLight(id: peripheral.identifier, name: name.trimmingCharacters(in: .whitespaces), signal: rssi.intValue))
+        // 127 means iOS couldn't measure the signal this time. The next announcement follows soon.
+        guard rssi.intValue != 127 else { return }
+        found(peripheral, name: advertisementData[CBAdvertisementDataLocalNameKey] as? String ?? peripheral.name, signal: rssi.intValue)
     }
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {

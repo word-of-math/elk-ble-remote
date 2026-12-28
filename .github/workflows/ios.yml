@@ -61,6 +61,7 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: Build for the simulator
+        id: build
         run: |
           python3 - <<'PY' >> "$GITHUB_ENV"
           import json, re, subprocess
@@ -93,7 +94,7 @@ jobs:
           if [ -n "$failed" ]; then tail -n 30 core.log; exit 1; fi
 
       - name: Test the screens
-        if: success() || failure()
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           xcodebuild test-without-building $PROJECT -destination "id=$PHONE" -parallel-testing-enabled NO \
             -only-testing:ELKRemoteUITests -resultBundlePath Results.xcresult > screens.log 2>&1 || failed=1
@@ -101,7 +102,7 @@ jobs:
           if [ -n "$failed" ]; then tail -n 30 screens.log; exit 1; fi
 
       - name: Put the pictures on the draft release
-        if: success() || failure()
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           if [ -d Results.xcresult ] && xcrun xcresulttool export attachments --path Results.xcresult --output-path pictures > /dev/null; then
             zip -qr pictures.zip pictures

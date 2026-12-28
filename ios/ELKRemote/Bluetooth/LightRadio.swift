@@ -34,8 +34,9 @@ enum RadioState: Equatable, Sendable {
 struct FoundLight: Identifiable, Equatable, Sendable {
     let id: UUID
     var name: String
-    /// Signal strength in dBm. Closer to zero is stronger.
-    var signal: Int
+    /// Signal strength in dBm. Closer to zero is stronger. nil means it can't be measured, because
+    /// another app on this iPhone is connected to the light. Both apps can use it at the same time.
+    var signal: Int?
 
     var isELK: Bool {
         let name = name.uppercased()

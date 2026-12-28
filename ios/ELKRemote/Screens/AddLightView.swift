@@ -44,7 +44,7 @@ struct AddLightView: View {
         } header: {
             Text("Nearby")
         } footer: {
-            Text("Is your light missing? Close Lotus Lantern, Magic Lantern or any other app that uses it. Each light only takes one connection at a time.")
+            Text("Is your light missing? Check that it has power and that no other phone is using it. Each light only takes one phone at a time.")
         }
     }
 
@@ -52,7 +52,7 @@ struct AddLightView: View {
     private var nearby: [FoundLight] {
         remote.found
             .filter { showsEverything || $0.isELK }
-            .sorted { ($1.bars, $0.name, $0.id.uuidString) < ($0.bars, $1.name, $1.id.uuidString) }
+            .sorted { ($1.bars ?? 5, $0.name, $0.id.uuidString) < ($0.bars ?? 5, $1.name, $1.id.uuidString) }
     }
 
     private var lightToName: Binding<UUID?> {
@@ -69,10 +69,14 @@ struct AddLightView: View {
                 Spacer()
                 if isConnecting {
                     ProgressView()
-                } else {
-                    Image(systemName: "cellularbars", variableValue: Double(found.bars) / 4)
+                } else if let bars = found.bars {
+                    Image(systemName: "cellularbars", variableValue: Double(bars) / 4)
                         .foregroundStyle(.secondary)
-                        .accessibilityLabel("Signal \(found.bars) of 4")
+                        .accessibilityLabel("Signal \(bars) of 4")
+                } else {
+                    Text("In another app too")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                 }
             }
             .contentShape(.rect)
@@ -88,8 +92,9 @@ struct AddLightView: View {
 }
 
 extension FoundLight {
-    var bars: Int {
-        switch signal {
+    var bars: Int? {
+        guard let signal else { return nil }
+        return switch signal {
         case (-55)...: 4
         case (-67)...: 3
         case (-80)...: 2

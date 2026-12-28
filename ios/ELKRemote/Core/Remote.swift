@@ -180,7 +180,7 @@ final class Remote {
         Task {
             try? await Task.sleep(for: .seconds(12))
             guard newLight === light else { return }
-            giveUp("Couldn’t reach that light. Close its other app, unplug the light for 10 seconds, plug it back in, then try again.")
+            giveUp("Couldn’t reach that light. Another phone may be using it. If not, unplug the light for 10 seconds, plug it back in, and try again.")
         }
     }
 
@@ -286,10 +286,14 @@ extension Remote: LightRadioDelegate {
     func radioDidFind(_ light: FoundLight) {
         guard adding != nil, !lights.contains(where: { $0.id == light.id }) else { return }
         if let index = found.firstIndex(where: { $0.id == light.id }) {
-            // Signal strength jumps around, so smooth it out and leave small changes alone.
-            let signal = (found[index].signal * 3 + light.signal) / 4
-            if abs(found[index].signal - signal) > 2 { found[index].signal = signal }
             found[index].name = light.name
+            if let old = found[index].signal, let new = light.signal {
+                // Signal strength jumps around, so smooth it out and leave small changes alone.
+                let signal = (old * 3 + new) / 4
+                if abs(old - signal) > 2 { found[index].signal = signal }
+            } else {
+                found[index].signal = light.signal
+            }
         } else {
             found.append(light)
         }

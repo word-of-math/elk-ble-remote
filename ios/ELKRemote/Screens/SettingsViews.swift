@@ -72,7 +72,7 @@ struct AppSettingsView: View {
                 Section {
                     Toggle("Stay connected in the background", isOn: $remote.staysConnected)
                 } footer: {
-                    Text("Your lights answer right away when you come back. If someone else controls them too, turn this off, because each light only takes one connection at a time.")
+                    Text("Your lights answer right away when you come back. If someone else controls them too, turn this off, because each light only takes one phone at a time.")
                 }
             }
             .navigationTitle("Settings")

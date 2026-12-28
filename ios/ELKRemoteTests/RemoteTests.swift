@@ -51,6 +51,17 @@ struct RemoteTests {
         #expect(!remote.found.contains { $0.id == melk.id }, "An added light leaves the list")
     }
 
+    @Test func aLightInUseByAnotherAppCanBeAdded() async {
+        elk.isUsedByAnotherApp = true
+        let remote = Remote(radio: radio, storage: storage)
+        remote.startAdding()
+        await eventually("both show up") { remote.found.count >= 3 }
+        #expect(remote.found.first { $0.id == elk.id }?.signal == nil)
+        #expect(remote.found.first { $0.id == twin.id }?.signal == -63)
+        await add(elk, named: "Lamp", to: remote)
+        await eventually("it lights up") { elk.isOn }
+    }
+
     @Test func otherDevicesAreRefused() async {
         let remote = Remote(radio: radio, storage: storage)
         remote.startAdding()

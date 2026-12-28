@@ -67,7 +67,7 @@ struct LightRow: View {
 
     private var awayText: String {
         if remote.bluetooth.problem != nil { return "Not connected" }
-        return light.isTakingLong ? "Not in reach. Check that it has power and that no other app is using it." : light.stateText
+        return light.isTakingLong ? "Not in reach. Check that it has power and that no other phone is using it." : light.stateText
     }
 
     @ViewBuilder

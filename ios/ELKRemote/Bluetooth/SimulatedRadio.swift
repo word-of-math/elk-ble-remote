@@ -47,7 +47,7 @@ final class SimulatedRadio: LightRadio {
         scan = Task {
             while !Task.isCancelled {
                 for light in lights where !light.isConnected && light.isInReach {
-                    delegate?.radioDidFind(FoundLight(id: light.id, name: light.name.trimmingCharacters(in: .whitespaces), signal: light.signal))
+                    delegate?.radioDidFind(FoundLight(id: light.id, name: light.name.trimmingCharacters(in: .whitespaces), signal: light.isUsedByAnotherApp ? nil : light.signal))
                 }
                 try? await Task.sleep(for: .milliseconds(200))
             }
@@ -92,6 +92,7 @@ final class SimulatedLight {
     let signal: Int
     var isELK = true
     var isInReach = true
+    var isUsedByAnotherApp = false
     var isConnected = false
     /// Whether the start of a full power message counts as the second half of the hello.
     var acceptsQuietHello = true
