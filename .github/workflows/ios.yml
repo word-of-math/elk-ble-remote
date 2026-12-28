@@ -1,39 +1,25 @@
-# Tests the iPhone app and packs it into a file you can install.
-#
-# The file lands on a draft release called "iPhone app", which only people with access to this
-# repository can see. It isn't signed: whatever installs it (Sideloadly, Xcode, TestFlight) does that.
+# Temporary: finds out why the naming screen froze once.
 name: iPhone app
-
 on:
   push:
-    branches: [main, ios-app]
-    paths: ["ios/**", ".github/workflows/ios.yml"]
+    branches: [ios-app]
   workflow_dispatch:
-
 permissions:
-  contents: write
-
+  contents: read
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
-
 env:
   PROJECT: -project ios/ELKRemote.xcodeproj -scheme ELKRemote -derivedDataPath build
-  GH_TOKEN: ${{ github.token }}
-  GH_REPO: ${{ github.repository }}
-
-# Both jobs run on Intel Macs. GitHub often runs short of its Apple silicon Macs (macos-26), and then
-# drops a job after 15 minutes in line.
 jobs:
-  test:
-    name: Test it
+  freeze:
+    name: Look for the freeze (${{ matrix.n }})
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4] } }
     runs-on: macos-26-intel
-    timeout-minutes: 60
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
-
       - name: Build for the simulator
-        id: build
         run: |
           python3 - <<'PY' >> "$GITHUB_ENV"
           import json, re, subprocess
@@ -45,73 +31,27 @@ jobs:
                   phones += [(tuple(map(int, version.groups())), d["name"] == "iPhone 17", d["name"], d["udid"]) for d in devices if d["name"].startswith("iPhone")]
           version, _, name, udid = max(phones)
           print(f"PHONE={udid}")
-          print(f"PHONE_NAME={name}, iOS {version[0]}.{version[1]}")
           PY
-          xcodebuild build-for-testing $PROJECT -destination "generic/platform=iOS Simulator" > build.log 2>&1 || failed=1
-          grep -E "(error|warning): |^\*\* " build.log | sort -u || true
-          if [ -n "$failed" ]; then tail -n 30 build.log; exit 1; fi
-
+          xcodebuild build-for-testing $PROJECT -destination "generic/platform=iOS Simulator" > build.log 2>&1 || { tail -n 30 build.log; exit 1; }
       - name: Start the simulator
         run: |
-          echo "$PHONE_NAME"
           xcrun simctl boot "$PHONE"
-          xcrun simctl bootstatus "$PHONE" -b | tail -n 3
-          xcrun simctl status_bar "$PHONE" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4
-
-      - name: Test the core
+          xcrun simctl bootstatus "$PHONE" -b | tail -n 1
+      - name: Add a light, and watch the main thread
         run: |
-          xcodebuild test-without-building $PROJECT -destination "id=$PHONE" -parallel-testing-enabled NO \
-            -only-testing:ELKRemoteTests > core.log 2>&1 || failed=1
-          grep -E "✘|✔|error: |^\*\* |recorded an issue|↳" core.log || true
-          if [ -n "$failed" ]; then tail -n 30 core.log; exit 1; fi
-
-      - name: Test the screens
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: |
-          for try in 1 2 3; do
-            rm -rf Results.xcresult; failed=
+          mkdir -p samples
+          ( while true; do
+              pid=$(pgrep -x ELKRemote | head -n 1)
+              if [ -n "$pid" ]; then sudo sample "$pid" 1 5 -mayDie -file "samples/$(date -u +%H%M%S).txt" > /dev/null 2>&1; else sleep 1; fi
+            done ) &
+          watcher=$!
+          for round in 1 2; do
+            echo "=== round $round ==="
             xcodebuild test-without-building $PROJECT -destination "id=$PHONE" -parallel-testing-enabled NO \
-              -only-testing:ELKRemoteUITests -resultBundlePath Results.xcresult > screens.log 2>&1 || failed=1
-            # On a slow Mac the simulator sometimes isn't ready to be tapped. That says nothing about the app.
-            grep -q "failed to initialize for UI testing" screens.log || break
-            echo "The simulator wasn't ready (try $try)."
+              -only-testing:ELKRemoteUITests/ScreensTests/testAddingLights > "test$round.log" 2>&1 || true
+            grep -E "    t = |error: |Test Case .*(started|passed|failed)|failed to initialize" "test$round.log" | cut -c1-220 || true
           done
-          grep -E "error: |Test Case .*(passed|failed)|^\*\* " screens.log || true
-          if [ -n "$failed" ]; then tail -n 30 screens.log; exit 1; fi
-
-      - name: Put the pictures on the draft release
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: |
-          if [ -d Results.xcresult ] && xcrun xcresulttool export attachments --path Results.xcresult --output-path pictures > /dev/null; then
-            zip -qr pictures.zip pictures
-            if gh release view iphone-app > /dev/null 2>&1; then gh release upload iphone-app pictures.zip --clobber; fi
-          fi
-
-  pack:
-    name: Pack the app
-    needs: test
-    runs-on: macos-26-intel
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v5
-
-      - name: Build for iPhone
-        run: |
-          xcodebuild -version
-          xcodebuild build $PROJECT -configuration Release -destination "generic/platform=iOS" \
-            CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" > build.log 2>&1 || failed=1
-          grep -E "(error|warning): |^\*\* " build.log | sort -u || true
-          if [ -n "$failed" ]; then tail -n 30 build.log; exit 1; fi
-
-      - name: Pack it
-        run: |
-          mkdir Payload
-          cp -R build/Build/Products/Release-iphoneos/ELKRemote.app Payload/
-          zip -qry ELKRemote.ipa Payload
-          ls -l ELKRemote.ipa
-
-      - name: Put it on the draft release
-        run: |
-          gh release view iphone-app > /dev/null 2>&1 || gh release create iphone-app --draft --title "iPhone app" \
-            --notes "The newest build of the iPhone app that passed every test. ios/README.md says how to install it."
-          gh release upload iphone-app ELKRemote.ipa --clobber
+          kill $watcher; ls samples | wc -l
+      - name: What the main thread did
+        if: always()
+        run: sudo chmod -R a+r samples; python3 ios/ci/digest.py samples
