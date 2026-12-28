@@ -13,9 +13,9 @@ env:
   PROJECT: -project ios/ELKRemote.xcodeproj -scheme ELKRemote -derivedDataPath build
 jobs:
   freeze:
-    name: Look for the freeze (${{ matrix.n }})
-    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4] } }
-    runs-on: macos-26-intel
+    name: Look for the freeze (${{ matrix.os }})
+    strategy: { fail-fast: false, matrix: { os: [macos-26-intel, macos-26, macos-15-intel, macos-15] } }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
@@ -31,10 +31,12 @@ jobs:
                   phones += [(tuple(map(int, version.groups())), d["name"] == "iPhone 17", d["name"], d["udid"]) for d in devices if d["name"].startswith("iPhone")]
           version, _, name, udid = max(phones)
           print(f"PHONE={udid}")
+          print(f"PHONE_NAME={name}, iOS {version[0]}.{version[1]}")
           PY
           xcodebuild build-for-testing $PROJECT -destination "generic/platform=iOS Simulator" > build.log 2>&1 || { tail -n 30 build.log; exit 1; }
       - name: Start the simulator
         run: |
+          xcodebuild -version | head -n 1; echo "$PHONE_NAME"
           xcrun simctl boot "$PHONE"
           xcrun simctl bootstatus "$PHONE" -b | tail -n 1
       - name: Add a light, and watch the main thread
