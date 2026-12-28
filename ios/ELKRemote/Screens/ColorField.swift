@@ -29,9 +29,10 @@ struct ColorField: View {
                 .contentShape(.rect)
                 .gesture(
                     DragGesture(minimumDistance: 0).onChanged { drag in
-                        let hue = min(max(drag.location.x / size.width, 0), 1) * 359
-                        let strength = 1 - min(max(drag.location.y / size.height, 0), 1)
-                        pick(hue.rounded(), (strength * 100).rounded() / 100)
+                        let across: Double = min(max(drag.location.x / size.width, 0), 1)
+                        let down: Double = min(max(drag.location.y / size.height, 0), 1)
+                        // Whole degrees and whole percents.
+                        pick((across * 359).rounded(), ((1 - down) * 100).rounded() / 100)
                     }
                 )
         }

@@ -11,7 +11,7 @@ struct ControlsView: View {
                 PickedLightsRow()
                 LooksRow()
                 color(first.look)
-                percent("Brightness", value: first.look.brightness, tint: first.look.color, set: remote.setBrightness)
+                percent("Brightness", value: first.look.brightness, tint: first.look.color, change: remote.setBrightness)
                 motion(first.look)
             }
         }
@@ -24,7 +24,7 @@ struct ControlsView: View {
         }
     }
 
-    private func percent(_ name: String, value: Int, tint: RGB, set: @escaping @MainActor (Int) -> Void) -> some View {
+    private func percent(_ name: String, value: Int, tint: RGB, change: @escaping @MainActor (Int) -> Void) -> some View {
         VStack(spacing: 4) {
             HStack {
                 Text(name).font(.headline)
@@ -32,7 +32,7 @@ struct ControlsView: View {
                 Text("\(value)%").monospacedDigit().foregroundStyle(.white.opacity(0.72))
             }
             .accessibilityHidden(true)
-            Slider(value: Binding { Double(value) } set: { set(Int($0.rounded())) }, in: 1...100) { Text(name) }
+            Slider(value: Binding { Double(value) } set: { change(Int($0.rounded())) }, in: 1...100) { Text(name) }
                 .tint(Color(tint))
                 .accessibilityValue("\(value) percent")
         }
@@ -55,7 +55,7 @@ struct ControlsView: View {
                     .foregroundStyle(.white.opacity(0.72))
             }
             if look.motion != nil {
-                percent("Speed", value: look.speed, tint: look.color, set: remote.setSpeed)
+                percent("Speed", value: look.speed, tint: look.color, change: remote.setSpeed)
                     .padding(.top, 8)
             }
         }

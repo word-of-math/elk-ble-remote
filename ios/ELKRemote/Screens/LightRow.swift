@@ -5,7 +5,7 @@ struct LightRow: View {
     @Environment(Remote.self) private var remote
     @Environment(\.dynamicTypeSize) private var typeSize
     let light: Light
-    let openSettings: () -> Void
+    let openSettings: @MainActor () -> Void
 
     var body: some View {
         if light.status == .ready { ready } else { away }

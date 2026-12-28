@@ -20,7 +20,8 @@ concurrency:
 jobs:
   build:
     name: Test and pack
-    runs-on: macos-26
+    # GitHub runs short of its Apple silicon Macs at times, and then drops the job after 15 minutes.
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
@@ -91,7 +92,7 @@ jobs:
   free:
     strategy:
       fail-fast: false
-      matrix: { os: [macos-latest, macos-15] }
+      matrix: { os: [macos-26, macos-15-intel] }
     runs-on: ${{ matrix.os }}
     steps:
       - run: sw_vers; xcodebuild -version; ls -d /Applications/Xcode*.app
