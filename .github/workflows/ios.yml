@@ -1,0 +1,23 @@
+name: iPhone app
+
+on:
+  push:
+    branches: [ios-app]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  probe:
+    runs-on: macos-26
+    steps:
+      - run: |
+          xcodebuild -version
+          swift --version
+          xcrun simctl list devices available | grep -A14 "iOS 26" | head -40
+          echo "hello" > probe.txt
+      - run: gh release create probe-${{ github.run_number }} --draft --title "probe" --notes "" probe.txt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
