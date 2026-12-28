@@ -26,8 +26,9 @@ env:
 # drops a job after 15 minutes in line.
 jobs:
   test:
-    name: Test it
-    runs-on: macos-26-intel
+    name: Test it (${{ matrix.os }})
+    strategy: { fail-fast: false, matrix: { os: [macos-26-intel, macos-26] } }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
@@ -68,8 +69,14 @@ jobs:
       - name: Test the screens
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
-          xcodebuild test-without-building $PROJECT -destination "id=$PHONE" -parallel-testing-enabled NO \
-            -only-testing:ELKRemoteUITests -resultBundlePath Results.xcresult > screens.log 2>&1 || failed=1
+          for try in 1 2 3; do
+            rm -rf Results.xcresult; failed=
+            xcodebuild test-without-building $PROJECT -destination "id=$PHONE" -parallel-testing-enabled NO \
+              -only-testing:ELKRemoteUITests -resultBundlePath Results.xcresult > screens.log 2>&1 || failed=1
+            # On a slow Mac the simulator sometimes isn't ready to be tapped. That says nothing about the app.
+            grep -q "failed to initialize for UI testing" screens.log || break
+            echo "The simulator wasn't ready (try $try)."
+          done
           grep -E "error: |Test Case .*(passed|failed)|^\*\* " screens.log || true
           if [ -n "$failed" ]; then tail -n 30 screens.log; exit 1; fi
 
@@ -77,13 +84,12 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           if [ -d Results.xcresult ] && xcrun xcresulttool export attachments --path Results.xcresult --output-path pictures > /dev/null; then
-            zip -qr pictures.zip pictures
-            if gh release view iphone-app > /dev/null 2>&1; then gh release upload iphone-app pictures.zip --clobber; fi
+            zip -qr pictures-${{ matrix.os }}.zip pictures
+            if gh release view iphone-app > /dev/null 2>&1; then gh release upload iphone-app pictures-${{ matrix.os }}.zip --clobber; fi
           fi
 
   pack:
     name: Pack the app
-    needs: test
     runs-on: macos-26-intel
     timeout-minutes: 30
     steps:
