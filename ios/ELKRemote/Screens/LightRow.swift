@@ -77,7 +77,8 @@ struct LightRow: View {
         if typeSize.isAccessibilitySize {
             VStack(alignment: .leading) { name; state }
         } else {
-            HStack(alignment: .firstTextBaseline) { name; Spacer(minLength: 12); state }
+            // A long name wraps, so the state always stays on one line.
+            HStack(alignment: .firstTextBaseline) { name; Spacer(minLength: 12); state.fixedSize() }
         }
     }
 

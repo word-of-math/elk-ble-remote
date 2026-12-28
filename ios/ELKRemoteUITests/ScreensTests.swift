@@ -98,9 +98,10 @@ final class ScreensTests: XCTestCase {
         find(app.buttons["Settings for Headboard"]).tap()
         find(app.switches["Quiet connect"])
         picture("10 light settings")
-        type(" two", into: app.textFields.firstMatch)
+        type(" behind the bed with a long name", into: app.textFields.firstMatch)
         app.navigationBars.buttons["Done"].tap()
-        find(app.buttons["Headboard two, 40%"])
+        find(app.buttons["Headboard behind the bed with a long name, 40%"]).tap()
+        picture("19 long name")
 
         app.buttons["App settings"].tap()
         find(app.switches["Stay connected in the background"])
@@ -112,6 +113,7 @@ final class ScreensTests: XCTestCase {
         if !forget.isHittable { app.swipeUp() }
         forget.tap()
         find(app.buttons["Forget"]).tap()
+        find(app.buttons["Change all"]).tap()
         find(app.staticTexts["Changing both lights. Tap one to change it alone."])
     }
 
