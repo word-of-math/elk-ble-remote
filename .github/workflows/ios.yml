@@ -1,23 +1,97 @@
+# Tests the iPhone app and packs it into a file you can install.
+#
+# The file lands on a draft release called "iPhone app", which only people with access to this
+# repository can see. It isn't signed: whatever installs it (Sideloadly, Xcode, TestFlight) does that.
 name: iPhone app
 
 on:
   push:
-    branches: [ios-app]
+    branches: [main, ios-app]
+    paths: ["ios/**", ".github/workflows/ios.yml"]
   workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  probe:
+  build:
+    name: Test and pack
     runs-on: macos-26
+    timeout-minutes: 45
     steps:
-      - run: |
+      - uses: actions/checkout@v5
+
+      - name: Pick a simulator
+        run: |
           xcodebuild -version
-          swift --version
-          xcrun simctl list devices available | grep -A14 "iOS 26" | head -40
-          echo "hello" > probe.txt
-      - run: gh release create probe-${{ github.run_number }} --draft --title "probe" --notes "" probe.txt
+          python3 - <<'PY' >> "$GITHUB_ENV"
+          import json, re, subprocess
+          runtimes = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "--json"]))["devices"]
+          phones = []
+          for runtime, devices in runtimes.items():
+              version = re.search(r"iOS-(\d+)-(\d+)", runtime)
+              if version:
+                  phones += [(tuple(map(int, version.groups())), d["name"] == "iPhone 17", d["name"], d["udid"]) for d in devices if d["name"].startswith("iPhone")]
+          version, _, name, udid = max(phones)
+          print(f"PHONE={udid}")
+          print(f"PHONE_NAME={name}, iOS {version[0]}.{version[1]}")
+          PY
+
+      - name: Build for the simulator
+        run: |
+          echo "$PHONE_NAME"
+          xcrun simctl boot "$PHONE"
+          xcodebuild build-for-testing -project ios/ELKRemote.xcodeproj -scheme ELKRemote \
+            -destination "id=$PHONE" -derivedDataPath build > build.log 2>&1 || failed=1
+          grep -E "(error|warning): |^\*\* " build.log | sort -u || true
+          if [ -n "$failed" ]; then tail -n 40 build.log; exit 1; fi
+
+      - name: Test
+        run: |
+          xcrun simctl bootstatus "$PHONE" -b > /dev/null
+          xcrun simctl status_bar "$PHONE" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4
+          xcodebuild test-without-building -project ios/ELKRemote.xcodeproj -scheme ELKRemote \
+            -destination "id=$PHONE" -derivedDataPath build -parallel-testing-enabled NO \
+            -resultBundlePath Results.xcresult > test.log 2>&1 || failed=1
+          grep -E "✘|✔ Test run|◇ Test run|error: |Test Case .*(passed|failed)|^\*\* |recorded an issue|↳" test.log || true
+          exit ${failed:-0}
+
+      - name: Build for iPhone
+        if: success() || failure()
+        run: |
+          xcodebuild build -project ios/ELKRemote.xcodeproj -scheme ELKRemote -configuration Release \
+            -destination "generic/platform=iOS" -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" > package.log 2>&1 || failed=1
+          grep -E "(error|warning): |^\*\* " package.log | sort -u || true
+          if [ -n "$failed" ]; then exit 1; fi
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/ELKRemote.app Payload/
+          zip -qry ELKRemote.ipa Payload
+          ls -l ELKRemote.ipa
+
+      - name: Put the app and its pictures on the draft release
+        if: success() || failure()
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+        run: |
+          files=()
+          if [ -f ELKRemote.ipa ]; then files+=(ELKRemote.ipa); fi
+          if [ -d Results.xcresult ] && xcrun xcresulttool export attachments --path Results.xcresult --output-path pictures > /dev/null; then
+            zip -qr pictures.zip pictures && files+=(pictures.zip)
+          fi
+          gh release view iphone-app > /dev/null 2>&1 || gh release create iphone-app --draft --title "iPhone app" \
+            --notes "The newest build of the iPhone app, made by the “iPhone app” workflow. ios/README.md says how to install it."
+          if [ ${#files[@]} -gt 0 ]; then gh release upload iphone-app "${files[@]}" --clobber; fi
+
+  # Temporary: finds out which of GitHub's Macs are free right now.
+  free:
+    strategy:
+      fail-fast: false
+      matrix: { os: [macos-latest, macos-15] }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - run: sw_vers; xcodebuild -version; ls -d /Applications/Xcode*.app
