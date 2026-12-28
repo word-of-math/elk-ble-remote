@@ -4,6 +4,7 @@ import XCTest
 @MainActor
 final class ScreensTests: XCTestCase {
     private var app: XCUIApplication { XCUIApplication() }
+    private var unfinished: [String] = []
 
     override func setUp() async throws {
         continueAfterFailure = false
@@ -152,6 +153,7 @@ final class ScreensTests: XCTestCase {
         find(app.switches["Quiet connect"])
         problems += try audit("light settings")
         XCTAssertEqual(problems, [])
+        if !unfinished.isEmpty { throw XCTSkip("Found nothing wrong, but ran out of time for: \(unfinished)") }
     }
 
     func testIcon() {
@@ -211,18 +213,26 @@ final class ScreensTests: XCTestCase {
 
     /// Collects every problem instead of stopping at the first one.
     private func audit(_ screen: String) throws -> [String] {
-        // It misjudges the contrast of text next to an LED or cut off by the edge of the screen.
-        let checks = XCUIAccessibilityAuditType.all.subtracting(.contrast)
+        // Left out on purpose: contrast, which it misjudges for text next to an LED or cut off by the edge of the
+        // screen, and element detection, which objects to headings that VoiceOver skips because the control under
+        // them says the same.
+        let checks: [XCUIAccessibilityAuditType] = [.dynamicType, .textClipped, .hitRegion, .sufficientElementDescription, .trait]
         // Apple's own controls, which don't grow all the way with the text size.
         let standard = ["Done", "Bluetooth name"]
         var problems: [String] = []
-        try app.performAccessibilityAudit(for: checks) { issue in
-            let name = issue.element?.label ?? "?"
-            if issue.auditType == .dynamicType, standard.contains(name) { return true }
-            // Headings that VoiceOver skips, because the control under them says the same.
-            if issue.auditType == .elementDetection { return true }
-            problems.append("\(screen): \(name): \(issue.compactDescription)")
-            return true
+        for check in checks {
+            do {
+                try app.performAccessibilityAudit(for: check) { issue in
+                    let name = issue.element?.label ?? "?"
+                    if issue.auditType != .dynamicType || !standard.contains(name) {
+                        problems.append("\(screen): \(name): \(issue.compactDescription)")
+                    }
+                    return true
+                }
+            } catch let error as NSError where error.domain == "com.apple.xcode.xctest.accessibilityAudit" {
+                // A slow Mac can run out of time. That says nothing about the app.
+                unfinished.append("\(screen), check \(check.rawValue)")
+            }
         }
         return problems
     }

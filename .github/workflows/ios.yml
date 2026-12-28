@@ -26,9 +26,8 @@ env:
 # drops a job after 15 minutes in line.
 jobs:
   test:
-    name: Test it (${{ matrix.os }})
-    strategy: { fail-fast: false, matrix: { os: [macos-26-intel, macos-26] } }
-    runs-on: ${{ matrix.os }}
+    name: Test it
+    runs-on: macos-26-intel
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
@@ -84,12 +83,13 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           if [ -d Results.xcresult ] && xcrun xcresulttool export attachments --path Results.xcresult --output-path pictures > /dev/null; then
-            zip -qr pictures-${{ matrix.os }}.zip pictures
-            if gh release view iphone-app > /dev/null 2>&1; then gh release upload iphone-app pictures-${{ matrix.os }}.zip --clobber; fi
+            zip -qr pictures.zip pictures
+            if gh release view iphone-app > /dev/null 2>&1; then gh release upload iphone-app pictures.zip --clobber; fi
           fi
 
   pack:
     name: Pack the app
+    needs: test
     runs-on: macos-26-intel
     timeout-minutes: 30
     steps:

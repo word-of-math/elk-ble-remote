@@ -38,16 +38,17 @@ struct LightSettingsView: View {
                     Text("If this light connects but ignores you, try another command set. \(light.matchingCommandSet) matches its name.")
                 }
                 Section {
-                    Button("Forget this light", systemImage: "trash", role: .destructive) { isForgetting = true }
-                        .tint(.red)
-                        .confirmationDialog("Forget \(light.name)?", isPresented: $isForgetting, titleVisibility: .visible) {
-                            Button("Forget", role: .destructive) {
-                                dismiss()
-                                remote.forget(light)
-                            }
-                        } message: {
-                            Text("You can add it again later.")
+                    Button(role: .destructive) { isForgetting = true } label: {
+                        Label("Forget this light", systemImage: "trash").foregroundStyle(.red)
+                    }
+                    .confirmationDialog("Forget \(light.name)?", isPresented: $isForgetting, titleVisibility: .visible) {
+                        Button("Forget", role: .destructive) {
+                            dismiss()
+                            remote.forget(light)
                         }
+                    } message: {
+                        Text("You can add it again later.")
+                    }
                 }
             }
             .navigationTitle(light.name)
